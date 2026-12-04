@@ -1672,6 +1672,12 @@
 
               </div>
 
+              <div class="flex gap-1.5 pt-1 border-t border-slate-200/70">
+                <button type="button" id="btn-filt-tipo-todos" onclick="setApprovedTypeFilter('todos')" class="flex-1 py-1 px-1.5 rounded text-[10px] font-bold bg-purple-600 text-white transition shadow-2xs">Todos</button>
+                <button type="button" id="btn-filt-tipo-vac" onclick="setApprovedTypeFilter('vacaciones')" class="flex-1 py-1 px-1.5 rounded text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition shadow-2xs">🏖️ Vacaciones</button>
+                <button type="button" id="btn-filt-tipo-perm" onclick="setApprovedTypeFilter('permiso')" class="flex-1 py-1 px-1.5 rounded text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition shadow-2xs">🕐 Permisos</button>
+              </div>
+
             </div>
 
 
@@ -1810,8 +1816,39 @@
 
         </div>
 
+      </div>
 
+      <!-- Cuadro Inferior: Recordatorio Automático de Vacaciones y Permisos -->
+      <div id="vacation-reminders-box" class="bg-white rounded-xl border border-indigo-200 shadow-sm overflow-hidden">
+        <div class="p-4 bg-gradient-to-r from-indigo-950 via-purple-950 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <span class="text-xl leading-none mt-0.5">🔔</span>
+            <div>
+              <h4 id="reminder-box-title" class="text-sm font-bold tracking-tight">Recordatorio de 7 días — Próximas Salidas y Permisos</h4>
+              <p id="reminder-box-subtitle" class="text-[11px] text-purple-200 mt-0.5">
+                Aviso automático diario por correo a administración 7 días antes de vacaciones/permisos y recordatorio cercano 3 días antes para permisos.
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="triggerAdminRemindersNow(false)" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer" title="Evaluar hoy y enviar correos pendientes que coincidan con los días configurados">
+              <span>✉️</span> Revisar y Enviar Hoy
+            </button>
+            <button type="button" onclick="openAdminReminderSettings()" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 text-[11px] font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer" title="Configurar correos receptores, días de anticipación y activador diario">
+              <span>⚙️</span> Configurar Correos y Días
+            </button>
+          </div>
+        </div>
 
+        <div class="p-4 space-y-3">
+          <div id="reminder-box-config-summary" class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <span class="text-slate-600">Cargando configuración de avisos...</span>
+          </div>
+
+          <div id="reminder-box-list" class="space-y-2">
+            <p class="text-xs text-slate-400">Cargando próximos recordatorios...</p>
+          </div>
+        </div>
       </div>
 
     </section>
@@ -1917,7 +1954,8 @@
             <!-- Contenedor Fecha Única (visible si fecha_unica) -->
             <div id="extra-single-date-container" class="hidden">
               <label class="block font-semibold text-slate-700 mb-1">Fecha</label>
-              <input type="date" id="extra-date" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-purple-500">
+              <input type="date" id="extra-date" oninput="updateExtraPreview()" onchange="updateExtraPreview()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-purple-500">
+              <p id="extra-single-date-cutoff-hint" class="text-[11px] text-purple-700 mt-1"></p>
             </div>
 
             <!-- Contenedor Informativo Reparto Quincena (visible si distribuir) -->
@@ -2612,6 +2650,75 @@
                 </button>
                 <button type="button" onclick="testVacationSheetsConnection()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold px-3 py-2 rounded-lg text-xs transition border border-purple-300 flex items-center gap-1">
                   <span>⚡</span> Probar Conexión
+                </button>
+              </div>
+            </div>
+
+            <!-- Recordatorios Automáticos a Administración (Trigger Diario en Apps Script) -->
+            <div id="reminder-admin-settings-card" class="mt-3 p-4 bg-indigo-50/80 rounded-xl border border-indigo-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                    <span>🔔</span> Avisos Automáticos a Administración (Vacaciones y Permisos)
+                  </h4>
+                  <p class="text-[11px] text-indigo-800 mt-0.5">
+                    El Script Principal revisa diariamente mediante activador (Trigger) y envía un correo con el logo de la empresa antes de la salida o permiso.
+                  </p>
+                </div>
+                <div id="reminder-trigger-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-slate-400"></span> Trigger pendiente
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="reminder-admin-emails-input" class="block text-[11px] font-bold text-indigo-950">
+                  Correos receptores del aviso administrativo (2 o 3 correos separados por coma):
+                </label>
+                <textarea id="reminder-admin-emails-input" rows="2" placeholder="gerencia@empresa.com, supervisora@empresa.com, bodega@empresa.com" class="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono bg-white focus:ring-2 focus:ring-indigo-500"></textarea>
+                <p class="text-[10px] text-indigo-700">
+                  Estos correos son los <strong>receptores</strong> que recibirán la alerta (el remitente siempre es la cuenta Gmail autorizada en Apps Script).
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-white p-2.5 rounded-lg border border-indigo-200/80 space-y-1">
+                  <label for="reminder-vac-days-input" class="block text-[11px] font-bold text-slate-800">
+                    Días de anticipación (Vacaciones y 1er aviso Permisos):
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <input type="number" id="reminder-vac-days-input" min="1" max="60" value="7" class="w-20 border border-indigo-300 rounded-lg p-1.5 text-xs font-bold text-center bg-white focus:ring-2 focus:ring-indigo-500">
+                    <span class="text-[11px] text-slate-600">días exactos antes (ej. 7 días = hoy 25 avisa el 2 dic.)</span>
+                  </div>
+                </div>
+
+                <div class="bg-white p-2.5 rounded-lg border border-cyan-200/80 space-y-1">
+                  <label for="reminder-perm-second-days-input" class="block text-[11px] font-bold text-cyan-950">
+                    Segundo recordatorio exclusivo de Permisos:
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <input type="number" id="reminder-perm-second-days-input" min="0" max="30" value="3" class="w-20 border border-cyan-300 rounded-lg p-1.5 text-xs font-bold text-center bg-white focus:ring-2 focus:ring-cyan-500">
+                    <span class="text-[11px] text-slate-600">días antes del permiso (3 días por defecto; 0 = desactivar)</span>
+                  </div>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs font-semibold text-indigo-950 cursor-pointer">
+                <input type="checkbox" id="reminder-enabled-checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                <span>Habilitar activador automático diario en Google Apps Script (7:00 a. m.)</span>
+              </label>
+
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" onclick="saveAdminReminderSettings()" class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3.5 py-2 rounded-lg text-xs transition shadow flex items-center gap-1.5 cursor-pointer">
+                  <span>💾</span> Guardar Configuración de Avisos
+                </button>
+                <button type="button" onclick="activateReminderTriggerInGas()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold px-3 py-2 rounded-lg text-xs transition border border-purple-300 flex items-center gap-1.5 cursor-pointer">
+                  <span>⚡</span> Activar Trigger Diario (7:00 a. m.)
+                </button>
+                <button type="button" onclick="triggerAdminRemindersNow(false)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg text-xs transition shadow flex items-center gap-1.5 cursor-pointer">
+                  <span>✉️</span> Enviar Avisos Pendientes de Hoy
+                </button>
+                <button type="button" onclick="triggerAdminRemindersNow(true)" class="bg-white hover:bg-slate-100 text-indigo-900 font-bold px-3 py-2 rounded-lg text-xs transition border border-indigo-300 flex items-center gap-1.5 cursor-pointer" title="Envía un correo de muestra con el diseño oficial y logo de la empresa a los receptores configurados">
+                  <span>👁️</span> Enviar Muestra de Correo
                 </button>
               </div>
             </div>
@@ -3344,6 +3451,7 @@
             <select id="reloj-periodo-select" class="w-full border border-slate-300 rounded-lg p-2 bg-white text-xs font-semibold focus:ring-2 focus:ring-purple-500" onchange="recalcRelojPreview()">
               <!-- Opciones pobladas dinámicamente -->
             </select>
+            <p id="reloj-periodo-cutoff-hint" class="text-[10px] text-purple-700 font-semibold mt-1"></p>
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Jornada Ordinaria (Salida)</label>
@@ -5417,6 +5525,11 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       return null;
     }
 
+    const SPANISH_MONTH_NAMES_ARRAY = [
+      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+      "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"
+    ];
+
     function parsePeriodDates(periodStr) {
       if (!periodStr) return null;
       const str = String(periodStr).trim();
@@ -5441,22 +5554,70 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       };
     }
 
-    // Determina con exactitud si un registro de horas extras pertenece a un período (por fecha o por período asignado)
+    // Rango oficial de corte anticipado para Horas Extra y Adicionales:
+    // - I Quincena del mes: desde el último día del mes anterior (30/31/28/29) hasta el día 14.
+    // - II Quincena del mes: desde el día 15 hasta el día anterior al fin de mes (29/30/27/28).
+    function getExtraHoursDateRange(periodStr) {
+      const pInfo = parsePeriodDates(periodStr);
+      if (!pInfo) return null;
+
+      const pad = (n) => String(n).padStart(2, "0");
+      const fmtIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const fmtCR = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+
+      let startObj, endObj;
+      if (pInfo.isFirst) {
+        startObj = new Date(pInfo.year, pInfo.month - 1, 0);
+        endObj = new Date(pInfo.year, pInfo.month - 1, 14);
+      } else {
+        const lastDayOfMonth = new Date(pInfo.year, pInfo.month, 0).getDate();
+        startObj = new Date(pInfo.year, pInfo.month - 1, 15);
+        endObj = new Date(pInfo.year, pInfo.month - 1, lastDayOfMonth - 1);
+      }
+
+      return {
+        startObj: startObj,
+        endObj: endObj,
+        startDate: fmtIso(startObj),
+        endDate: fmtIso(endObj),
+        startFormatted: fmtCR(startObj),
+        endFormatted: fmtCR(endObj),
+        rangeLabel: `${fmtCR(startObj)} al ${fmtCR(endObj)}`
+      };
+    }
+
+    // Determina la quincena a la que pertenece una fecha según el corte anticipado de Horas Extra
+    function getPeriodForExtraDate(dateStr) {
+      const norm = normalizeDateStr(dateStr);
+      if (!norm) return null;
+      const parts = norm.split("-");
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      const lastDay = new Date(y, m, 0).getDate();
+
+      if (d <= 14) {
+        return `I Quincena ${SPANISH_MONTH_NAMES_ARRAY[m - 1]} ${y}`;
+      }
+      if (d < lastDay) {
+        return `II Quincena ${SPANISH_MONTH_NAMES_ARRAY[m - 1]} ${y}`;
+      }
+      const nextMonthDate = new Date(y, m, 1);
+      return `I Quincena ${SPANISH_MONTH_NAMES_ARRAY[nextMonthDate.getMonth()]} ${nextMonthDate.getFullYear()}`;
+    }
+
+    // Determina con exactitud si un registro de horas extras pertenece a un período (por fecha según corte de horas extra o por período asignado)
     function isExtraHourInPeriod(ex, periodStr) {
       if (!ex) return false;
       const targetPeriod = periodStr || (typeof currentPeriod !== "undefined" ? currentPeriod : "");
       if (!targetPeriod) return false;
 
-      const pInfo = parsePeriodDates(targetPeriod);
+      const range = getExtraHoursDateRange(targetPeriod);
 
-      // 1. Si el registro cuenta con fecha, la fecha determina con exactitud la quincena
+      // 1. Si el registro cuenta con fecha, el rango de corte de horas extra determina la quincena
       const normFecha = normalizeDateStr(ex.fecha);
-      if (normFecha && pInfo) {
-        const parts = normFecha.split("-");
-        const y = parseInt(parts[0], 10);
-        const m = parseInt(parts[1], 10);
-        const d = parseInt(parts[2], 10);
-        return (y === pInfo.year && m === pInfo.month && d >= pInfo.startDay && d <= pInfo.endDay);
+      if (normFecha && range) {
+        return (normFecha >= range.startDate && normFecha <= range.endDate);
       }
 
       // 2. Si no tiene fecha válida, cotejar por el campo periodo asignado
@@ -6727,6 +6888,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       renderHolidayAlert();
       renderPayrollTable();
       renderExtrasModule();
+      if (typeof updateExtraPreview === "function") updateExtraPreview();
       renderAccountingModule();
       showToast(`Período actualizado: ${newPeriod}`);
     }
@@ -8765,6 +8927,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
       updateGastosGmailBadge();
       updateVacationBadge(!!getVacationApiUrl());
+      if (typeof renderAdminReminderSettingsInputs === "function") renderAdminReminderSettingsInputs();
+      if (typeof renderAdminRemindersBox === "function") renderAdminRemindersBox();
 
       updateSyncIndicator();
 
@@ -9572,7 +9736,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         employeeRebajos: employeeRebajos,
         extraHours: extraHours,
         gastos: (typeof gastosList !== "undefined" && Array.isArray(gastosList)) ? gastosList : [],
-        catalogoProveedores: (typeof getCatalogoProveedores === "function") ? getCatalogoProveedores() : []
+        catalogoProveedores: (typeof getCatalogoProveedores === "function") ? getCatalogoProveedores() : [],
+        reminderConfig: (typeof getAdminReminderConfig === "function") ? getAdminReminderConfig() : null
       };
 
       try {
@@ -9772,6 +9937,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           // 9. Maestro Oficial de Proveedores (Maestro_Proveedores)
           if (json.data.catalogoProveedores !== undefined && Array.isArray(json.data.catalogoProveedores)) {
             saveCatalogoProveedores(json.data.catalogoProveedores);
+          }
+
+          // 10. Configuración de Recordatorios Administrativos
+          if (json.data.reminderConfig && typeof saveAdminReminderConfigObj === "function") {
+            const curCfg = getAdminReminderConfig();
+            const mergedCfg = {
+              ...curCfg,
+              ...json.data.reminderConfig,
+              adminEmails: json.data.reminderConfig.adminEmails || curCfg.adminEmails || ""
+            };
+            saveAdminReminderConfigObj(mergedCfg);
+            if (typeof renderAdminReminderSettingsInputs === "function") renderAdminReminderSettingsInputs();
           }
 
           saveData();
@@ -10352,18 +10529,25 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
     }
 
+    function getXmlElementsByLocalName(rootNode, tagName) {
+      if (!rootNode) return [];
+      const direct = rootNode.getElementsByTagName ? rootNode.getElementsByTagName(tagName) : [];
+      if (direct && direct.length > 0) return Array.from(direct);
+      const targetLower = String(tagName || "").toLowerCase();
+      const all = rootNode.getElementsByTagName ? rootNode.getElementsByTagName("*") : [];
+      const res = [];
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i];
+        const local = el.localName || (el.tagName ? el.tagName.split(":").pop() : "");
+        if (local && local.toLowerCase() === targetLower) res.push(el);
+      }
+      return res;
+    }
+
     function getXmlTagValue(xmlDoc, tagName) {
-      const elems = xmlDoc.getElementsByTagName(tagName);
+      const elems = getXmlElementsByLocalName(xmlDoc, tagName);
       if (elems && elems.length > 0) {
         return elems[0].textContent ? elems[0].textContent.trim() : "";
-      }
-      // Búsqueda insensible a mayúsculas/prefijos de namespace (ej: fe:Clave, p:Clave)
-      const all = xmlDoc.getElementsByTagName("*");
-      for (let i = 0; i < all.length; i++) {
-        const local = all[i].localName || all[i].tagName.split(":").pop();
-        if (local.toLowerCase() === tagName.toLowerCase()) {
-          return all[i].textContent ? all[i].textContent.trim() : "";
-        }
       }
       return "";
     }
@@ -10412,6 +10596,21 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       if (rootLower.includes("mensajehacienda") || rootLower.includes("confirmacion")) {
         throw new Error("El archivo es un acuse de recibo de Hacienda (MensajeHacienda), no un comprobante de gasto.");
       }
+
+      const rawConsecutivoTag = getXmlTagValue(xmlDoc, "NumeroConsecutivo");
+      const rawClaveTag = getXmlTagValue(xmlDoc, "Clave");
+      const rawEmisorTags = getXmlElementsByLocalName(xmlDoc, "Emisor");
+      const isKnownHaciendaRoot = (
+        rootLower.includes("factura") ||
+        rootLower.includes("tiquete") ||
+        rootLower.includes("notacredito") ||
+        rootLower.includes("nota_credito") ||
+        rootLower.includes("notadebito") ||
+        rootLower.includes("nota_debito")
+      );
+      if (!isKnownHaciendaRoot && !rawClaveTag && !rawConsecutivoTag && rawEmisorTags.length === 0) {
+        throw new Error("El archivo XML no corresponde a un comprobante electrónico de Hacienda Costa Rica.");
+      }
       
       let tipoDoc = "Factura Electrónica";
       let isNotaCredito = false;
@@ -10450,18 +10649,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       const fechaRaw = getXmlTagValue(xmlDoc, "FechaEmision") || new Date().toISOString();
       const fechaFormatted = fechaRaw.split("T")[0] + (fechaRaw.includes("T") ? " " + fechaRaw.split("T")[1].substring(0, 5) : "");
 
-      // Emisor
+      // Emisor (con soporte de prefijos XML ej. fe:Emisor / nc:Emisor)
       let emisorNombre = "";
       let emisorCedula = "";
-      const emisorNodes = xmlDoc.getElementsByTagName("Emisor");
+      const emisorNodes = rawEmisorTags;
       if (emisorNodes.length > 0) {
         const eNode = emisorNodes[0];
-        const nom = eNode.getElementsByTagName("Nombre");
-        if (nom.length > 0) emisorNombre = nom[0].textContent.trim();
-        const ident = eNode.getElementsByTagName("Identificacion");
+        const nom = getXmlElementsByLocalName(eNode, "Nombre");
+        if (nom.length > 0 && nom[0].textContent) emisorNombre = nom[0].textContent.trim();
+        const ident = getXmlElementsByLocalName(eNode, "Identificacion");
         if (ident.length > 0) {
-          const num = ident[0].getElementsByTagName("Numero");
-          if (num.length > 0) emisorCedula = num[0].textContent.trim();
+          const num = getXmlElementsByLocalName(ident[0], "Numero");
+          if (num.length > 0 && num[0].textContent) emisorCedula = num[0].textContent.trim();
         }
       }
       if (!emisorNombre) emisorNombre = getXmlTagValue(xmlDoc, "Nombre") || "Proveedor No Identificado";
@@ -10508,11 +10707,11 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       // Si no viene en cabecera, sumar descuentos de líneas <MontoDescuento>
       if (descuento === 0) {
-        const lineDescNodes = xmlDoc.getElementsByTagName("MontoDescuento");
+        const lineDescNodes = getXmlElementsByLocalName(xmlDoc, "MontoDescuento");
         if (lineDescNodes && lineDescNodes.length > 0) {
           let sumLineDesc = 0;
           for (let d = 0; d < lineDescNodes.length; d++) {
-            const val = parseFloat(lineDescNodes[d].textContent.trim());
+            const val = parseFloat((lineDescNodes[d].textContent || "").trim());
             if (!isNaN(val) && val > 0) sumLineDesc += val;
           }
           if (sumLineDesc > 0) descuento = sumLineDesc;
@@ -10544,18 +10743,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       // Líneas de Detalle
       const lineas = [];
-      const lineNodes = xmlDoc.getElementsByTagName("LineaDetalle");
+      const lineNodes = getXmlElementsByLocalName(xmlDoc, "LineaDetalle");
       for (let i = 0; i < lineNodes.length; i++) {
         const lNode = lineNodes[i];
-        const detEl = lNode.getElementsByTagName("Detalle");
-        const cantEl = lNode.getElementsByTagName("Cantidad");
-        const preEl = lNode.getElementsByTagName("PrecioUnitario");
-        const totEl = lNode.getElementsByTagName("MontoTotalLinea");
+        const detEl = getXmlElementsByLocalName(lNode, "Detalle");
+        const cantEl = getXmlElementsByLocalName(lNode, "Cantidad");
+        const preEl = getXmlElementsByLocalName(lNode, "PrecioUnitario");
+        const totEl = getXmlElementsByLocalName(lNode, "MontoTotalLinea");
         lineas.push({
-          detalle: detEl.length > 0 ? detEl[0].textContent.trim() : `Línea #${i + 1}`,
-          cantidad: cantEl.length > 0 ? parseFloat(cantEl[0].textContent.trim()) || 1 : 1,
-          precio: preEl.length > 0 ? parseFloat(preEl[0].textContent.trim()) || 0 : 0,
-          total: totEl.length > 0 ? parseFloat(totEl[0].textContent.trim()) || 0 : 0
+          detalle: (detEl.length > 0 && detEl[0].textContent) ? detEl[0].textContent.trim() : `Línea #${i + 1}`,
+          cantidad: (cantEl.length > 0 && cantEl[0].textContent) ? parseFloat(cantEl[0].textContent.trim()) || 1 : 1,
+          precio: (preEl.length > 0 && preEl[0].textContent) ? parseFloat(preEl[0].textContent.trim()) || 0 : 0,
+          total: (totEl.length > 0 && totEl[0].textContent) ? parseFloat(totEl[0].textContent.trim()) || 0 : 0
         });
       }
 
@@ -11384,6 +11583,29 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
     }
 
+    function buildGmailDateChunks(startYmd, endYmd, chunkDays = 5) {
+      if (!startYmd || !endYmd || startYmd > endYmd) {
+        return [{ startDate: startYmd || "", endDate: endYmd || "" }];
+      }
+      const chunks = [];
+      const parseUtc = (s) => {
+        const p = s.split("-").map(Number);
+        return Date.UTC(p[0], p[1] - 1, p[2]);
+      };
+      const fmtUtc = (ms) => {
+        const d = new Date(ms);
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+      };
+      const endMs = parseUtc(endYmd);
+      let curMs = parseUtc(startYmd);
+      while (curMs <= endMs) {
+        const chunkEndMs = Math.min(endMs, curMs + (chunkDays - 1) * 86400000);
+        chunks.push({ startDate: fmtUtc(curMs), endDate: fmtUtc(chunkEndMs) });
+        curMs = chunkEndMs + 86400000;
+      }
+      return chunks;
+    }
+
     async function fetchInvoicesFromGmail() {
       let targetUrl = getGastosGmailUrl();
       if (!targetUrl) {
@@ -11393,7 +11615,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           cancelText: "Cerrar"
         });
         if (conf) {
-          switchTab("tab-config");
+          switchTab("tab-sheets");
           const el = document.getElementById("gastos-gmail-url-input");
           if (el) {
             el.focus();
@@ -11403,16 +11625,25 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         return;
       }
 
-      const fDesde = document.getElementById("gmail-fecha-desde") ? document.getElementById("gmail-fecha-desde").value : "";
-      const fHasta = document.getElementById("gmail-fecha-hasta") ? document.getElementById("gmail-fecha-hasta").value : "";
+      let fDesde = document.getElementById("gmail-fecha-desde") ? document.getElementById("gmail-fecha-desde").value : "";
+      let fHasta = document.getElementById("gmail-fecha-hasta") ? document.getElementById("gmail-fecha-hasta").value : "";
 
       if (!fDesde && !fHasta) {
-        const conf = await uiConfirm("No ha seleccionado un rango de fechas. ¿Desea consultar las facturas de los últimos 30 días?", {
+        const conf = await uiConfirm("No ha seleccionado un rango de fechas. ¿Desea consultar todos los correos con archivos .XML de los últimos 30 días?", {
           title: "Consulta sin Fechas",
           confirmText: "Consultar Últimos 30 Días",
           cancelText: "Cancelar"
         });
         if (!conf) return;
+        const hoy = new Date();
+        const hace30 = new Date(hoy.getTime());
+        hace30.setDate(hace30.getDate() - 30);
+        const toYmdLocal = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+        fDesde = toYmdLocal(hace30);
+        fHasta = toYmdLocal(hoy);
+      } else if (fDesde && !fHasta) {
+        const hoy = new Date();
+        fHasta = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
       }
 
       const btn = document.getElementById("btn-fetch-gmail-invoices");
@@ -11426,37 +11657,86 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       try {
         const cleanUrl = targetUrl.split("?")[0];
-        const chkOnly = document.getElementById("chk-solo-autorizados");
-        const queryParams = new URLSearchParams({
-          action: "fetchGmailInvoices",
-          startDate: fDesde || "",
-          endDate: fHasta || "",
-          onlyAuthorized: "true"
-        });
-        const fullUrl = cleanUrl + "?" + queryParams.toString();
+        const dateChunks = buildGmailDateChunks(fDesde, fHasta, 5);
+        const allInvoices = [];
+        const seenXmlKeys = new Set();
+        let totalThreadsScanned = 0;
+        let totalXmlFound = 0;
+        let totalHaciendaSkipped = 0;
+        let isLegacyScript = false;
 
-        let resp = null;
-        try {
-          const fetchResp = await fetch(fullUrl, { method: "GET" });
-          if (!fetchResp.ok) {
-            throw new Error(`Servidor respondió con código ${fetchResp.status}`);
+        for (let c = 0; c < dateChunks.length; c++) {
+          const chunk = dateChunks[c];
+          let offset = 0;
+          let keepPaging = true;
+          let pageGuard = 0;
+
+          while (keepPaging && pageGuard < 30) {
+            pageGuard++;
+            if (btnText) {
+              btnText.textContent = dateChunks.length > 1
+                ? `Gmail (${c + 1}/${dateChunks.length}: ${chunk.startDate.slice(5)})...`
+                : `Consultando Gmail (lote ${pageGuard})...`;
+            }
+
+            const queryParams = new URLSearchParams({
+              action: "fetchGmailInvoices",
+              startDate: chunk.startDate || "",
+              endDate: chunk.endDate || "",
+              onlyAuthorized: "false",
+              evalAllXml: "true",
+              paged: "true",
+              offset: String(offset),
+              limit: "40"
+            });
+            const fullUrl = cleanUrl + "?" + queryParams.toString();
+
+            let resp = null;
+            try {
+              const fetchResp = await fetch(fullUrl, { method: "GET" });
+              if (!fetchResp.ok) {
+                throw new Error(`Servidor respondió con código ${fetchResp.status}`);
+              }
+              resp = await fetchResp.json();
+            } catch (netErr) {
+              console.warn("Fallo en GET directo:", netErr);
+              throw new Error("No se pudo conectar con el script de Google. Verifique que la aplicación web esté publicada con acceso para 'Cualquier usuario' (Anyone).\nDetalle: " + netErr.message);
+            }
+
+            if (!resp || resp.status !== "success") {
+              throw new Error(resp && resp.message ? resp.message : "El script no devolvió un estado exitoso.");
+            }
+
+            if (!resp.apiVersion || Number(resp.apiVersion) < 2) {
+              isLegacyScript = true;
+            }
+            totalThreadsScanned += Number(resp.threadsScanned || 0);
+            totalXmlFound += Number(resp.xmlFound || 0);
+            totalHaciendaSkipped += Number(resp.haciendaSkipped || 0);
+
+            const batchInvoices = resp.invoices || [];
+            batchInvoices.forEach(inv => {
+              const dedupHash = `${inv.fileName || ""}__${inv.date || ""}__${String(inv.xmlContent || "").slice(0, 120)}`;
+              if (!seenXmlKeys.has(dedupHash)) {
+                seenXmlKeys.add(dedupHash);
+                allInvoices.push(inv);
+              }
+            });
+
+            if (resp.hasMore && resp.nextOffset !== undefined && Number(resp.nextOffset) > offset) {
+              offset = Number(resp.nextOffset);
+            } else {
+              keepPaging = false;
+            }
           }
-          resp = await fetchResp.json();
-        } catch (netErr) {
-          console.warn("Fallo en GET directo:", netErr);
-          throw new Error("No se pudo conectar con el script de Google. Verifique que la aplicación web esté publicada con acceso para 'Cualquier usuario' (Anyone).\nDetalle: " + netErr.message);
         }
 
-        if (!resp || resp.status !== "success") {
-          throw new Error(resp && resp.message ? resp.message : "El script no devolvió un estado exitoso.");
-        }
-
-        const invoices = resp.invoices || [];
+        const invoices = allInvoices;
         if (invoices.length === 0) {
-          showToast("No se encontraron facturas XML en Gmail para el rango de fechas seleccionado.", "info");
+          showToast("No se encontraron archivos .XML en Gmail para el rango de fechas seleccionado.", "info");
           if (feedback) {
             feedback.className = "p-3 rounded-xl text-xs font-semibold flex items-center justify-between border bg-slate-50 border-slate-200 text-slate-700";
-            feedback.innerHTML = `<span>No se encontraron nuevas facturas XML en Gmail entre ${fDesde || 'inicio'} y ${fHasta || 'hoy'}.</span>`;
+            feedback.innerHTML = `<span>No se encontraron comprobantes .XML en Gmail entre ${fDesde || 'inicio'} y ${fHasta || 'hoy'}${totalThreadsScanned ? ` (${totalThreadsScanned} correo(s) con adjuntos revisados)` : ''}.${isLegacyScript ? ' <strong class="text-rose-700">[Aviso: actualice e implemente una Nueva versión de su Apps Script]</strong>' : ''}</span>`;
             feedback.classList.remove("hidden");
           }
           return;
@@ -11466,16 +11746,33 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         let duplicadas = 0;
         let errores = 0;
         let noAutorizadas = 0;
+        let noTributarios = 0;
+        let fueraDeRango = 0;
+        const skippedAuthProviders = new Set();
 
         for (let i = 0; i < invoices.length; i++) {
           const inv = invoices[i];
           try {
             const parsed = parseCostaRicaXml(inv.xmlContent, inv.fileName || ("Factura_" + (i + 1) + ".xml"));
 
-            // Verificar y resolver autorización del proveedor
+            // Filtrar estrictamente cuando el comprobante es del día anterior/posterior solo por tolerancia EDI:
+            // Se conserva si su FechaEmision está en [fDesde..fHasta] O su fecha de correo CR está en [fDesde..fHasta]
+            const docYmd = String(parsed.fechaIso || parsed.fecha || "").slice(0, 10);
+            const mailYmd = String(inv.msgDateCR || "").slice(0, 10);
+            if (fDesde && fHasta && docYmd && mailYmd) {
+              const docInRange = (docYmd >= fDesde && docYmd <= fHasta);
+              const mailInRange = (mailYmd >= fDesde && mailYmd <= fHasta);
+              if (!docInRange && !mailInRange) {
+                fueraDeRango++;
+                continue;
+              }
+            }
+
+            // Verificar y resolver autorización del proveedor contra el catálogo maestro
             const esAutorizado = await resolverAutorizacionProveedor(parsed.emisorNombre, parsed.emisorCedula, "Gmail");
             if (!esAutorizado) {
               noAutorizadas++;
+              if (parsed.emisorNombre) skippedAuthProviders.add(parsed.emisorNombre);
               continue;
             }
             const existingIndex = gastosList.findIndex(g => (parsed.clave && g.clave === parsed.clave) || (parsed.consecutivo && g.consecutivo === parsed.consecutivo && g.emisorCedula === parsed.emisorCedula));
@@ -11492,22 +11789,37 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
               agregadas++;
             }
           } catch(err) {
-            console.warn("Error procesando XML de Gmail:", err);
-            errores++;
+            const msg = String(err && err.message ? err.message : "");
+            if (msg.includes("MensajeHacienda") || msg.includes("no corresponde a un comprobante electrónico")) {
+              noTributarios++;
+            } else {
+              console.warn("Error procesando XML de Gmail:", err);
+              errores++;
+            }
           }
         }
 
         saveGastosToStorage();
+        if (typeof updateGastosMonthFilter === "function") updateGastosMonthFilter();
         renderGastosTable();
         if (agregadas > 0) {
           syncAllToSheets();
         }
 
-        showToast(`¡Descarga completada! ${agregadas} factura(s) agregada(s) desde Gmail.`, "success");
+        showToast(`¡Descarga completada! ${agregadas} comprobante(s) agregado(s) de ${invoices.length} .XML evaluado(s).`, "success");
         if (feedback) {
-          feedback.className = "p-3 rounded-xl text-xs font-semibold flex items-center justify-between border bg-emerald-50 border-emerald-200 text-emerald-900";
+          feedback.className = "p-3 rounded-xl text-xs font-semibold flex items-center justify-between border " + (agregadas > 0 ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900");
+          const extraNotes = [];
+          if (noAutorizadas > 0) {
+            const provListPreview = Array.from(skippedAuthProviders).slice(0, 3).join(", ");
+            extraNotes.push(`${noAutorizadas} de proveedor(es) no autorizado(s)${provListPreview ? `: ${escapeHtml(provListPreview)}` : ''}`);
+          }
+          if (duplicadas > 0) extraNotes.push(`${duplicadas} ya existentes (duplicadas)`);
+          if (noTributarios > 0) extraNotes.push(`${noTributarios} XML no tributarios`);
+          if (fueraDeRango > 0) extraNotes.push(`${fueraDeRango} fuera de fecha`);
+          if (errores > 0) extraNotes.push(`${errores} con error de lectura`);
           feedback.innerHTML = `
-            <span><strong>${agregadas} factura(s) de proveedores autorizados importadas desde Gmail.</strong> (${noAutorizadas} omitidas de otros proveedores, ${duplicadas} duplicadas).</span>
+            <span><strong>${agregadas} comprobante(s) importado(s) tras evaluar ${invoices.length} archivo(s) .XML de Gmail</strong> (${totalThreadsScanned || '?'} correo(s) revisado(s)).${extraNotes.length ? ` (${extraNotes.join(" · ")}).` : ''}${isLegacyScript ? ' <strong class="text-rose-700">[Aviso: implemente una Nueva versión del Apps Script para paginación completa]</strong>' : ''}</span>
             <button type="button" onclick="document.getElementById('xml-upload-feedback').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 ml-3">✕</button>
           `;
           feedback.classList.remove("hidden");
@@ -12229,7 +12541,86 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         .replace(/'/g, "&#039;");
     }
 
-    // ==================== MÓDULO DE VACACIONES ====================
+    // ==================== MÓDULO DE VACACIONES Y PERMISOS ====================
+    let approvedTypeFilter = "todos"; // 'todos' | 'vacaciones' | 'permiso'
+
+    function timeStrToMinutes(timeStr) {
+      if (!timeStr) return null;
+      const m = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function parseRequestMeta(req) {
+      if (!req) {
+        return { isPermiso: false, horaInicio: "", horaFin: "", duracionTexto: "", horarioDisplay: "", cleanMotivo: "" };
+      }
+      const rawMotivoStr = String(req.rawMotivo || req.motivo || "").trim();
+      const codigoStr = String(req.codigo || "").trim().toUpperCase();
+      const tipoStr = String(req.tipoSolicitud || "").trim().toLowerCase();
+      const modStr = String(req.modalidad || "").trim().toLowerCase();
+
+      const tagMatch = rawMotivoStr.match(/^\[PERMISO\s+(\d{1,2}:\d{2})\s*(?:a|-)\s*(\d{1,2}:\d{2})(?:\s*(?:·|-|\()\s*([^\]\)]+)\)?)?\]\s*(.*)$/i);
+      const horarioMatch = String(req.horarioPermiso || "").match(/(\d{1,2}:\d{2})\s*(?:a|-)\s*(\d{1,2}:\d{2})(?:\s*\(([^)]+)\))?/i);
+
+      const isPermiso = (
+        tipoStr === "permiso" ||
+        modStr === "permiso" ||
+        codigoStr.startsWith("PER-") ||
+        !!tagMatch
+      );
+
+      let horaInicio = String(req.horaInicio || "").trim();
+      let horaFin = String(req.horaFin || "").trim();
+      let duracionTexto = String(req.duracionTexto || "").trim();
+
+      if (!horaInicio && tagMatch) horaInicio = tagMatch[1];
+      if (!horaFin && tagMatch) horaFin = tagMatch[2];
+      if (!duracionTexto && tagMatch && tagMatch[3]) duracionTexto = tagMatch[3].trim();
+
+      if (!horaInicio && horarioMatch) horaInicio = horarioMatch[1];
+      if (!horaFin && horarioMatch) horaFin = horarioMatch[2];
+      if (!duracionTexto && horarioMatch && horarioMatch[3]) duracionTexto = horarioMatch[3].trim();
+
+      if (isPermiso && !duracionTexto && horaInicio && horaFin) {
+        const m1 = timeStrToMinutes(horaInicio);
+        const m2 = timeStrToMinutes(horaFin);
+        if (m1 !== null && m2 !== null && m2 > m1) {
+          const diff = m2 - m1;
+          const h = Math.floor(diff / 60);
+          const min = diff % 60;
+          duracionTexto = (h > 0 && min > 0) ? `${h} h ${min} min` : (h > 0 ? `${h} h` : `${min} min`);
+        }
+      }
+
+      const cleanMotivo = tagMatch ? tagMatch[4].trim() : rawMotivoStr;
+      const horarioDisplay = isPermiso
+        ? (horaInicio && horaFin ? `De ${horaInicio} a ${horaFin}${duracionTexto ? " (" + duracionTexto + ")" : ""}` : (req.horarioPermiso || "Día completo / Horario no especificado"))
+        : "";
+
+      return {
+        isPermiso,
+        horaInicio,
+        horaFin,
+        duracionTexto,
+        horarioDisplay,
+        cleanMotivo
+      };
+    }
+
+    function setApprovedTypeFilter(tipo) {
+      approvedTypeFilter = tipo || "todos";
+      const btnTodos = document.getElementById("btn-filt-tipo-todos");
+      const btnVac = document.getElementById("btn-filt-tipo-vac");
+      const btnPerm = document.getElementById("btn-filt-tipo-perm");
+      const activeCls = "flex-1 py-1 px-1.5 rounded text-[10px] font-bold bg-purple-600 text-white transition shadow-2xs";
+      const inactiveCls = "flex-1 py-1 px-1.5 rounded text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition shadow-2xs";
+      if (btnTodos) btnTodos.className = (approvedTypeFilter === "todos") ? activeCls : inactiveCls;
+      if (btnVac) btnVac.className = (approvedTypeFilter === "vacaciones") ? activeCls : inactiveCls;
+      if (btnPerm) btnPerm.className = (approvedTypeFilter === "permiso") ? "flex-1 py-1 px-1.5 rounded text-[10px] font-bold bg-cyan-600 text-white transition shadow-2xs" : inactiveCls;
+      renderApprovedVacationsList();
+    }
+
     function renderVacationsModule() {
       const container = document.getElementById("vacations-requests-container");
       container.innerHTML = "";
@@ -12245,15 +12636,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         container.innerHTML = `
           <div class="p-8 text-center bg-slate-50 border border-dashed border-slate-300 rounded-xl text-slate-400 text-xs">
             <div class="text-3xl mb-2">🏖️</div>
-            <p class="font-bold text-slate-700 text-sm">No hay solicitudes de vacaciones pendientes.</p>
+            <p class="font-bold text-slate-700 text-sm">No hay solicitudes de vacaciones o permisos pendientes.</p>
             <p class="text-slate-500 mt-1">Todas las solicitudes han sido resueltas o los colaboradores aún no han enviado nuevas.</p>
           </div>
         `;
       } else {
         pendientes.forEach(req => {
+          const meta = parseRequestMeta(req);
           const assignedEmp = employees.find(e => e.id === req.assignedEmployeeId);
           const card = document.createElement("div");
-          card.className = "p-4 rounded-xl border text-xs transition shadow-sm bg-amber-50/30 border-amber-300";
+          card.className = meta.isPermiso
+            ? "p-4 rounded-xl border text-xs transition shadow-sm bg-cyan-50/40 border-cyan-300"
+            : "p-4 rounded-xl border text-xs transition shadow-sm bg-amber-50/30 border-amber-300";
 
           let employeeOptions = `<option value="">-- Seleccionar y asignar colaborador oficial --</option>`;
           const eligibleEmps = employees.filter(emp => emp.estado !== "inactivo" || emp.id === req.assignedEmployeeId);
@@ -12265,14 +12659,25 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
           let overlapHtml = "";
           let balanceHtml = "";
+          const conflictInfo = getRequestConflicts(req, assignedEmp);
+
           if (assignedEmp) {
             const v = getVacationInfo(assignedEmp);
-            const hasOverlap = checkDepartmentOverlap(req, assignedEmp);
 
-            balanceHtml = `
+            balanceHtml = meta.isPermiso ? `
+              <div class="mt-2 p-2 bg-cyan-50 rounded-lg flex flex-wrap items-center justify-between gap-2 border border-cyan-200 text-cyan-950">
+                <div>
+                  Colaborador vinculado: <strong class="text-slate-900">${escapeHtml(assignedEmp.nombre)}</strong> (${escapeHtml(assignedEmp.puesto)} · ${escapeHtml(assignedEmp.departamento)})
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="px-2 py-0.5 rounded bg-cyan-100 text-cyan-900 font-bold text-[10px]">🕐 Permiso puntual (No rebaja Kardex)</span>
+                  <span>Saldo actual: <strong class="text-purple-900 font-bold">${v.saldo} d. vac.</strong></span>
+                </div>
+              </div>
+            ` : `
               <div class="mt-2 p-2 bg-slate-100 rounded-lg flex flex-wrap items-center justify-between gap-2 border border-slate-200 text-slate-700">
                 <div>
-                  Colaborador vinculado: <strong class="text-slate-900">${assignedEmp.nombre}</strong> (${assignedEmp.puesto})
+                  Colaborador vinculado: <strong class="text-slate-900">${escapeHtml(assignedEmp.nombre)}</strong> (${escapeHtml(assignedEmp.puesto)})
                 </div>
                 <div class="flex items-center gap-3">
                   <span>Saldo disponible: <strong class="text-purple-900 font-bold">${v.saldo} días</strong></span>
@@ -12281,10 +12686,32 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
               </div>
             `;
 
-            if (hasOverlap) {
+            if (conflictInfo.sameDeptConflicts.length > 0) {
+              const detailsHtml = conflictInfo.sameDeptConflicts.map(c => {
+                const cMeta = c.meta;
+                const tipoTxt = cMeta.isPermiso ? `Permiso (${escapeHtml(cMeta.horarioDisplay)})` : `Vacaciones (${escapeHtml(c.req.inicio)} al ${escapeHtml(c.req.fin)})`;
+                return `<li><strong>${escapeHtml(c.emp.nombre)}</strong> · ${tipoTxt}</li>`;
+              }).join("");
               overlapHtml = `
-                <div class="mt-2 text-rose-800 font-bold bg-rose-50 border border-rose-300 p-2 rounded-lg flex items-center gap-1.5">
-                  <span>⚠️ ALERTA DE REGLA:</span> Coincide con vacaciones de otro colaborador del departamento de <u>${assignedEmp.departamento}</u>.
+                <div class="mt-2 text-rose-900 bg-rose-50 border border-rose-300 p-2.5 rounded-lg space-y-1">
+                  <div class="font-bold flex items-center gap-1.5">
+                    <span>⚠️ ALERTA DE TRASLAPE (${escapeHtml(assignedEmp.departamento)}):</span> Coincide en fecha/horario con solicitudes ya aprobadas:
+                  </div>
+                  <ul class="list-disc pl-5 text-[11px] font-medium">${detailsHtml}</ul>
+                </div>
+              `;
+            } else if (conflictInfo.otherDeptConflicts.length > 0) {
+              const detailsHtml = conflictInfo.otherDeptConflicts.map(c => {
+                const cMeta = c.meta;
+                const tipoTxt = cMeta.isPermiso ? `Permiso (${escapeHtml(cMeta.horarioDisplay)})` : `Vacaciones (${escapeHtml(c.req.inicio)} al ${escapeHtml(c.req.fin)})`;
+                return `<li><strong>${escapeHtml(c.emp ? c.emp.nombre : (c.req.rawNombre || "Colaborador"))}</strong> (${escapeHtml(c.emp ? c.emp.departamento : "Otra área")}) · ${tipoTxt}</li>`;
+              }).join("");
+              overlapHtml = `
+                <div class="mt-2 text-amber-900 bg-amber-50 border border-amber-300 p-2.5 rounded-lg space-y-1">
+                  <div class="font-bold flex items-center gap-1.5 text-[11px]">
+                    <span>ℹ️ AVISO DE COINCIDENCIA DE FECHA / HORARIO (Otra área):</span>
+                  </div>
+                  <ul class="list-disc pl-5 text-[11px]">${detailsHtml}</ul>
                 </div>
               `;
             }
@@ -12294,14 +12721,57 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
                 ℹ️ <strong>Pendiente de vincular:</strong> Seleccione abajo el usuario oficial al que corresponde esta solicitud para validar saldos y traslapes.
               </div>
             `;
+            if (conflictInfo.allConflicts.length > 0) {
+              const detailsHtml = conflictInfo.allConflicts.map(c => {
+                const cMeta = c.meta;
+                const tipoTxt = cMeta.isPermiso ? `Permiso (${escapeHtml(cMeta.horarioDisplay)})` : `Vacaciones (${escapeHtml(c.req.inicio)} al ${escapeHtml(c.req.fin)})`;
+                return `<li><strong>${escapeHtml(c.emp ? c.emp.nombre : (c.req.rawNombre || "Colaborador"))}</strong> (${escapeHtml(c.emp ? c.emp.departamento : "-")}) · ${tipoTxt}</li>`;
+              }).join("");
+              overlapHtml = `
+                <div class="mt-2 text-amber-900 bg-amber-50 border border-amber-300 p-2.5 rounded-lg space-y-1">
+                  <div class="font-bold flex items-center gap-1.5 text-[11px]">
+                    <span>⚠️ COINCIDENCIA CON SOLICITUDES YA APROBADAS EN ESA FECHA/HORA:</span>
+                  </div>
+                  <ul class="list-disc pl-5 text-[11px]">${detailsHtml}</ul>
+                </div>
+              `;
+            }
           }
+
+          const rightBoxHtml = meta.isPermiso ? `
+            <div class="text-right sm:text-right bg-white p-2.5 rounded-xl border border-cyan-200 self-start shadow-2xs min-w-[220px]">
+              <div class="flex items-center gap-1 justify-end mb-1">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-100 text-cyan-900 border border-cyan-300">🕐 Solicitud de Permiso</span>
+              </div>
+              <span class="text-slate-500 text-[11px] block">Día del Permiso:</span>
+              <strong class="text-slate-900 text-xs">${escapeHtml(req.inicio)}</strong>
+              <div class="text-cyan-800 font-black mt-1 text-xs">${escapeHtml(meta.horarioDisplay)}</div>
+              <div class="text-slate-500 font-semibold text-[10px] mt-0.5">0 días (No rebaja Kardex de vacaciones)</div>
+            </div>
+          ` : `
+            <div class="text-right sm:text-right bg-white p-2.5 rounded-xl border border-slate-200 self-start shadow-2xs min-w-[210px]">
+              <div class="flex items-center gap-1 justify-end mb-1">
+                ${(req.modalidad === 'completa' || Number(req.dias) === 12)
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-100 text-purple-900 border border-purple-300">🏖️ Período Completo (15 d. nat.)</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 border border-blue-300">📅 Días Fraccionados</span>'
+                }
+              </div>
+              <span class="text-slate-500 text-[11px] block">Fechas de Disfrute:</span>
+              <strong class="text-slate-900 text-xs">${escapeHtml(req.inicio)}</strong> al <strong class="text-slate-900 text-xs">${escapeHtml(req.fin)}</strong>
+              <div class="text-purple-700 font-black mt-1 text-xs">Rebaja del kardex: ${Number(req.dias) || 1} días hábiles</div>
+              ${(req.retornoLabores || req.fechaRetorno) ? `<div class="text-emerald-700 font-bold text-[10px] mt-0.5">🗓️ Retorno: ${escapeHtml(req.retornoLabores || req.fechaRetorno)}</div>` : ''}
+            </div>
+          `;
 
           card.innerHTML = `
             <div class="flex flex-col sm:flex-row justify-between sm:items-start gap-2 border-b pb-2 mb-2">
               <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-mono font-bold bg-slate-200 px-2 py-0.5 rounded text-[11px] text-slate-800">${escapeHtml(req.codigo || 'SOL')}</span>
-                  <span class="text-slate-500 text-[11px]">${escapeHtml(req.fechaSolicitud || '2026-10-23')}</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono font-bold bg-slate-200 px-2 py-0.5 rounded text-[11px] text-slate-800">${escapeHtml(req.codigo || (meta.isPermiso ? 'PER' : 'SOL'))}</span>
+                  ${meta.isPermiso
+                    ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-cyan-100 text-cyan-900 border border-cyan-300">PERMISO</span>'
+                    : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-300">VACACIONES</span>'}
+                  <span class="text-slate-500 text-[11px]">${escapeHtml(req.fechaSolicitud || '')}</span>
                   <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                     Pendiente
                   </span>
@@ -12316,21 +12786,14 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
                 </div>
               </div>
 
-              <div class="text-right sm:text-right bg-white p-2.5 rounded-xl border border-slate-200 self-start shadow-2xs min-w-[210px]">
-                <div class="flex items-center gap-1 justify-end mb-1">
-                  ${(req.modalidad === 'completa' || Number(req.dias) === 12)
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-100 text-purple-900 border border-purple-300">🏖️ Período Completo (15 d. nat.)</span>'
-                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 border border-blue-300">📅 Días Fraccionados</span>'
-                  }
-                </div>
-                <span class="text-slate-500 text-[11px] block">Fechas de Disfrute:</span>
-                <strong class="text-slate-900 text-xs">${escapeHtml(req.inicio)}</strong> al <strong class="text-slate-900 text-xs">${escapeHtml(req.fin)}</strong>
-                <div class="text-purple-700 font-black mt-1 text-xs">Rebaja del kardex: ${Number(req.dias) || 1} días hábiles</div>
-                ${(req.retornoLabores || req.fechaRetorno) ? `<div class="text-emerald-700 font-bold text-[10px] mt-0.5">🗓️ Retorno: ${escapeHtml(req.retornoLabores || req.fechaRetorno)}</div>` : ''}
-              </div>
+              ${rightBoxHtml}
             </div>
 
-            ${req.rawMotivo ? `<p class="text-[11px] text-slate-600 mb-2 italic">"${escapeHtml(req.rawMotivo)}"</p>` : ''}
+            ${meta.cleanMotivo ? `
+              <div class="text-[11px] ${meta.isPermiso ? 'bg-white border border-cyan-200 text-slate-800 p-2 rounded-lg' : 'text-slate-600 italic'} mb-2">
+                ${meta.isPermiso ? '<span class="font-bold text-cyan-900 not-italic">Motivo del permiso: </span>' : ''}"${escapeHtml(meta.cleanMotivo)}"
+              </div>
+            ` : ''}
 
             <div class="mt-3 pt-2 border-t border-slate-200">
               <div class="flex flex-col md:flex-row items-stretch md:items-center gap-2">
@@ -12344,10 +12807,10 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
                 </div>
 
                 <div class="flex items-end gap-2 mt-2 md:mt-0 self-end">
-                  <button onclick="resolveVacation('${req.id}', 'Aprobada')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg shadow transition text-xs flex items-center gap-1">
-                    ✓ Aprobar y Descontar
+                  <button onclick="resolveVacation('${req.id}', 'Aprobada')" class="${meta.isPermiso ? 'bg-cyan-600 hover:bg-cyan-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-bold px-3 py-2 rounded-lg shadow transition text-xs flex items-center gap-1 cursor-pointer">
+                    ${meta.isPermiso ? '✓ Aprobar Permiso' : '✓ Aprobar y Descontar'}
                   </button>
-                  <button onclick="resolveVacation('${req.id}', 'Rechazada')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-2 rounded-lg shadow transition text-xs">
+                  <button onclick="resolveVacation('${req.id}', 'Rechazada')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-2 rounded-lg shadow transition text-xs cursor-pointer">
                     ✕ Rechazar
                   </button>
                 </div>
@@ -12400,6 +12863,368 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           balBody.appendChild(tr);
         });
       }
+
+      if (typeof renderAdminRemindersBox === "function") {
+        renderAdminRemindersBox();
+      }
+    }
+
+    // ==================== RECORDATORIOS AUTOMÁTICOS A ADMINISTRACIÓN ====================
+    function getAdminReminderConfig() {
+      const defaults = {
+        enabled: true,
+        adminEmails: "",
+        daysBefore: 7,
+        permSecondDaysBefore: 3,
+        triggerInstalled: false,
+        lastRunAt: ""
+      };
+      try {
+        const raw = localStorage.getItem("hc_admin_reminder_config");
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          enabled: parsed.enabled !== false,
+          adminEmails: String(parsed.adminEmails || "").trim(),
+          daysBefore: Math.max(1, parseInt(parsed.daysBefore, 10) || 7),
+          permSecondDaysBefore: (parsed.permSecondDaysBefore !== undefined && parsed.permSecondDaysBefore !== null && parsed.permSecondDaysBefore !== "")
+            ? Math.max(0, parseInt(parsed.permSecondDaysBefore, 10))
+            : 3,
+          triggerInstalled: !!parsed.triggerInstalled,
+          lastRunAt: String(parsed.lastRunAt || "")
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveAdminReminderConfigObj(cfg) {
+      localStorage.setItem("hc_admin_reminder_config", JSON.stringify(cfg));
+    }
+
+    function parseAdminEmailList(rawEmails) {
+      return String(rawEmails || "")
+        .split(/[,;\n\r]+/)
+        .map(s => s.trim())
+        .filter(s => s && s.includes("@"));
+    }
+
+    function getLocalTodayYmd() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function diffCalendarDaysYmd(fromYmd, toYmd) {
+      const m1 = String(fromYmd || "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const m2 = String(toYmd || "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m1 || !m2) return null;
+      const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+      const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+      return Math.round((t2 - t1) / 86400000);
+    }
+
+    function getUpcomingLeaveReminders(referenceYmd) {
+      const todayYmd = referenceYmd || getLocalTodayYmd();
+      const cfg = getAdminReminderConfig();
+      const mainDays = Math.max(1, parseInt(cfg.daysBefore, 10) || 7);
+      const secondPermDays = (cfg.permSecondDaysBefore !== undefined && cfg.permSecondDaysBefore !== null)
+        ? Math.max(0, parseInt(cfg.permSecondDaysBefore, 10))
+        : 3;
+
+      const items = [];
+      (vacationRequests || []).forEach(req => {
+        if (!req || req.estado !== "Aprobada") return;
+        const inicioYmd = String(req.inicio || "").slice(0, 10);
+        const diff = diffCalendarDaysYmd(todayYmd, inicioYmd);
+        if (diff === null || diff < 0) return;
+
+        const meta = parseRequestMeta(req);
+        const emp = req.assignedEmployeeId
+          ? employees.find(e => e.id === req.assignedEmployeeId)
+          : (employees.find(e => e.cedula === req.rawCedula) || null);
+
+        const isExactMain = (diff === mainDays);
+        const isExactPermSecond = (meta.isPermiso && secondPermDays > 0 && diff === secondPermDays && secondPermDays !== mainDays);
+        const maxWin = Math.max(mainDays, meta.isPermiso ? secondPermDays : mainDays);
+
+        if (diff <= maxWin || isExactMain || isExactPermSecond) {
+          items.push({
+            req,
+            emp,
+            meta,
+            diffDays: diff,
+            mainDays,
+            secondPermDays,
+            isExactMain,
+            isExactPermSecond
+          });
+        }
+      });
+
+      items.sort((a, b) => a.diffDays - b.diffDays);
+      return items;
+    }
+
+    function renderAdminReminderSettingsInputs() {
+      const cfg = getAdminReminderConfig();
+      const emailsEl = document.getElementById("reminder-admin-emails-input");
+      const vacDaysEl = document.getElementById("reminder-vac-days-input");
+      const permSecondEl = document.getElementById("reminder-perm-second-days-input");
+      const enabledEl = document.getElementById("reminder-enabled-checkbox");
+      const badgeEl = document.getElementById("reminder-trigger-status-badge");
+
+      if (emailsEl) emailsEl.value = cfg.adminEmails || "";
+      if (vacDaysEl) vacDaysEl.value = cfg.daysBefore || 7;
+      if (permSecondEl) permSecondEl.value = (cfg.permSecondDaysBefore !== undefined) ? cfg.permSecondDaysBefore : 3;
+      if (enabledEl) enabledEl.checked = cfg.enabled !== false;
+
+      if (badgeEl) {
+        if (cfg.triggerInstalled && cfg.enabled) {
+          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5";
+          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Trigger Diario Activo (7:00 a. m.)`;
+        } else if (parseAdminEmailList(cfg.adminEmails).length > 0) {
+          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5";
+          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Guardado (Falta activar Trigger)`;
+        } else {
+          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5";
+          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin correos configurados`;
+        }
+      }
+    }
+
+    function openAdminReminderSettings() {
+      switchTab("tab-sheets");
+      const card = document.getElementById("reminder-admin-settings-card");
+      if (card) {
+        setTimeout(() => {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          const inp = document.getElementById("reminder-admin-emails-input");
+          if (inp) inp.focus();
+        }, 120);
+      }
+    }
+
+    async function saveAdminReminderSettings() {
+      const emailsEl = document.getElementById("reminder-admin-emails-input");
+      const vacDaysEl = document.getElementById("reminder-vac-days-input");
+      const permSecondEl = document.getElementById("reminder-perm-second-days-input");
+      const enabledEl = document.getElementById("reminder-enabled-checkbox");
+
+      const rawEmails = emailsEl ? emailsEl.value.trim() : "";
+      const parsedEmails = parseAdminEmailList(rawEmails);
+      const daysBefore = Math.max(1, parseInt(vacDaysEl ? vacDaysEl.value : "7", 10) || 7);
+      const permSecondVal = permSecondEl ? parseInt(permSecondEl.value, 10) : 3;
+      const permSecondDaysBefore = isNaN(permSecondVal) ? 3 : Math.max(0, permSecondVal);
+      const enabled = enabledEl ? !!enabledEl.checked : true;
+
+      if (rawEmails && parsedEmails.length === 0) {
+        await uiAlert("Por favor ingrese al menos un correo electrónico válido (ej: admin@empresa.com).", { tone: "warning" });
+        return;
+      }
+
+      const prev = getAdminReminderConfig();
+      const newCfg = {
+        ...prev,
+        enabled,
+        adminEmails: parsedEmails.join(", "),
+        daysBefore,
+        permSecondDaysBefore
+      };
+
+      saveAdminReminderConfigObj(newCfg);
+      renderAdminReminderSettingsInputs();
+      renderAdminRemindersBox();
+
+      if (sheetsApiUrl && navigator.onLine) {
+        try {
+          const resp = await postToAppsScript(sheetsApiUrl, {
+            action: "saveReminderConfig",
+            reminderConfig: newCfg,
+            installTrigger: enabled
+          });
+          if (resp && resp.triggerInstalled !== undefined) {
+            newCfg.triggerInstalled = !!resp.triggerInstalled;
+            saveAdminReminderConfigObj(newCfg);
+            renderAdminReminderSettingsInputs();
+            renderAdminRemindersBox();
+          }
+          showToast(`✅ Configuración de avisos guardada (${daysBefore} d. / Permisos ${permSecondDaysBefore} d.).`);
+        } catch (err) {
+          showToast("Configuración guardada localmente. Sincronice con Google Sheets al tener conexión.");
+        }
+      } else {
+        showToast("Configuración de recordatorios guardada localmente.");
+      }
+    }
+
+    async function activateReminderTriggerInGas() {
+      if (!sheetsApiUrl) {
+        await uiAlert("Primero configure la URL del Script Principal de RRHH arriba.", { tone: "warning" });
+        return;
+      }
+      const cfg = getAdminReminderConfig();
+      if (parseAdminEmailList(cfg.adminEmails).length === 0) {
+        await uiAlert("Ingrese y guarde primero los correos receptores antes de activar el trigger diario.", { tone: "warning" });
+        return;
+      }
+      showToast("Activando Trigger automático diario en Google Apps Script...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, {
+          action: "setupReminderTrigger",
+          reminderConfig: cfg
+        });
+        if (resp && resp.status === "success") {
+          cfg.triggerInstalled = true;
+          cfg.enabled = true;
+          saveAdminReminderConfigObj(cfg);
+          renderAdminReminderSettingsInputs();
+          renderAdminRemindersBox();
+          showToast("✅ ¡Trigger diario (7:00 a. m.) activado en Google Apps Script!");
+        } else {
+          await uiAlert((resp && resp.message) || "No se pudo confirmar la activación del trigger. Verifique la implementación del Script Principal.", { tone: "warning" });
+        }
+      } catch (err) {
+        await uiAlert("Error al conectar con Google Apps Script para activar el trigger.", { tone: "danger" });
+      }
+    }
+
+    async function triggerAdminRemindersNow(previewSample = false) {
+      if (!sheetsApiUrl) {
+        await uiAlert("Configure primero la URL del Script Principal de RRHH en ⚙️ Configuración.", { tone: "warning" });
+        return;
+      }
+      const cfg = getAdminReminderConfig();
+      const emails = parseAdminEmailList(cfg.adminEmails);
+      if (emails.length === 0) {
+        await uiAlert("Debe configurar primero al menos 1 correo receptor en ⚙️ Configuración > Avisos Automáticos.", { tone: "warning" });
+        openAdminReminderSettings();
+        return;
+      }
+
+      showToast(previewSample ? "Enviando correo de muestra con logo..." : "Evaluando salidas/permisos para enviar avisos de hoy...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, {
+          action: "runScheduledReminders",
+          reminderConfig: cfg,
+          previewSample: !!previewSample,
+          testMode: TEST_MODE_ENABLED,
+          testOverrideEmail: TEST_MODE_OVERRIDE_EMAIL,
+          vacationRequests: (vacationRequests || []).filter(r => r.estado === "Aprobada")
+        });
+        if (resp && resp.status === "success") {
+          cfg.lastRunAt = new Date().toISOString();
+          saveAdminReminderConfigObj(cfg);
+          renderAdminRemindersBox();
+          await uiAlert(resp.message || "Verificación de recordatorios completada.", { tone: "success", title: previewSample ? "Muestra Enviada" : "Revisión de Avisos" });
+        } else {
+          await uiAlert((resp && resp.message) || "No se pudo completar la verificación.", { tone: "warning" });
+        }
+      } catch (err) {
+        await uiAlert("Error de conexión al ejecutar el envío de recordatorios.", { tone: "danger" });
+      }
+    }
+
+    function renderAdminRemindersBox() {
+      const box = document.getElementById("vacation-reminders-box");
+      if (!box) return;
+
+      const cfg = getAdminReminderConfig();
+      const mainDays = Math.max(1, parseInt(cfg.daysBefore, 10) || 7);
+      const secondPermDays = (cfg.permSecondDaysBefore !== undefined) ? Math.max(0, parseInt(cfg.permSecondDaysBefore, 10)) : 3;
+      const emails = parseAdminEmailList(cfg.adminEmails);
+
+      const titleEl = document.getElementById("reminder-box-title");
+      const subEl = document.getElementById("reminder-box-subtitle");
+      const summaryEl = document.getElementById("reminder-box-config-summary");
+      const listEl = document.getElementById("reminder-box-list");
+
+      if (titleEl) {
+        titleEl.textContent = `Recordatorio de ${mainDays} días — Próximas Salidas y Permisos`;
+      }
+      if (subEl) {
+        subEl.textContent = `Aviso automático a administración ${mainDays} día(s) exactos antes de vacaciones/permisos${secondPermDays > 0 ? ` + segundo aviso ${secondPermDays} días antes para permisos` : ''}.`;
+      }
+
+      if (summaryEl) {
+        const recipHtml = emails.length > 0
+          ? `<span class="text-slate-700">Receptores configurados (${emails.length}): <strong class="font-mono text-indigo-900">${escapeHtml(emails.join(", "))}</strong></span>`
+          : `<span class="text-amber-800 font-bold">⚠️ Sin correos receptores configurados — <button type="button" onclick="openAdminReminderSettings()" class="underline text-indigo-700 hover:text-indigo-900">Agregar en Configuración</button></span>`;
+
+        const triggerPill = (cfg.triggerInstalled && cfg.enabled)
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold">✓ Trigger Diario 7:00 a. m.</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">⏳ Activar Trigger en Configuración</span>`;
+
+        summaryEl.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">${recipHtml}</div>
+          <div class="flex items-center gap-2">${triggerPill}</div>
+        `;
+      }
+
+      if (!listEl) return;
+
+      const upcoming = getUpcomingLeaveReminders();
+      if (upcoming.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-4 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl text-slate-500 text-xs">
+            No hay vacaciones ni permisos aprobados programados dentro de los próximos <strong>${mainDays} días</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      const cardsHtml = upcoming.map(item => {
+        const { req, emp, meta, diffDays, isExactMain, isExactPermSecond } = item;
+        const empName = emp ? emp.nombre : (req.rawNombre || "Colaborador");
+        const empDept = emp ? emp.departamento : (req.rawDepto || "General");
+        const retornoTxt = req.retornoLabores || req.fechaRetorno || "";
+
+        let whenBadge = "";
+        if (diffDays === 0) {
+          whenBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">HOY</span>`;
+        } else if (isExactMain) {
+          whenBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-600 text-white shadow-2xs">🔔 AVISO HOY (En ${diffDays} días exactos)</span>`;
+        } else if (isExactPermSecond) {
+          whenBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-700 text-white shadow-2xs">⏰ 2DO AVISO PERMISO HOY (Faltan ${diffDays} días)</span>`;
+        } else {
+          whenBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">En ${diffDays} día${diffDays === 1 ? '' : 's'}</span>`;
+        }
+
+        const typePill = meta.isPermiso
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">🕐 Permiso</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-300">🌴 Vacaciones</span>`;
+
+        const cardBorder = (isExactMain || isExactPermSecond)
+          ? (meta.isPermiso ? "border-cyan-400 bg-cyan-50/50" : "border-indigo-400 bg-indigo-50/50")
+          : "border-slate-200 bg-white";
+
+        const scheduleInfo = meta.isPermiso
+          ? `Día del permiso: <strong>${escapeHtml(req.inicio)}</strong> · Horario: <strong class="text-cyan-800">${escapeHtml(meta.horarioDisplay)}</strong>`
+          : `Sale: <strong>${escapeHtml(req.inicio)}</strong> al <strong>${escapeHtml(req.fin)}</strong>${retornoTxt ? ` · Regresa a labores: <strong class="text-emerald-700">${escapeHtml(retornoTxt)}</strong>` : ''}`;
+
+        return `
+          <div class="p-3 rounded-xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shadow-2xs">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${typePill}
+                ${whenBadge}
+                <span class="font-mono text-[10px] text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(req.codigo || req.id)}</span>
+              </div>
+              <div class="font-bold text-slate-900">${escapeHtml(empName)} <span class="font-normal text-slate-500">(${escapeHtml(empDept)})</span></div>
+              <div class="text-[11px] text-slate-700">${scheduleInfo}</div>
+            </div>
+            <div class="text-left sm:text-right text-[10px] text-slate-500 flex-shrink-0">
+              ${meta.isPermiso
+                ? `Avisos: ${mainDays} d. y ${secondPermDays > 0 ? secondPermDays + ' d.' : 'sin 2do aviso'}`
+                : `Aviso único: ${mainDays} d. antes`}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.innerHTML = cardsHtml;
     }
 
     function clearApprovedDateFilter() {
@@ -12444,23 +13269,31 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       const inpHasta = document.getElementById("filtro-aprobadas-hasta");
       const desdeVal = inpDesde ? inpDesde.value : "";
       const hastaVal = inpHasta ? inpHasta.value : "";
-      const hasFilter = !!(desdeVal || hastaVal);
+      const hasDateFilter = !!(desdeVal || hastaVal);
+      const hasTypeFilter = (approvedTypeFilter && approvedTypeFilter !== "todos");
+      const hasFilter = hasDateFilter || hasTypeFilter;
 
       const btnClear = document.getElementById("btn-clear-date-filter");
       if (btnClear) {
-        btnClear.style.display = hasFilter ? "inline-block" : "none";
+        btnClear.style.display = hasDateFilter ? "inline-block" : "none";
       }
 
       let aprobadas = todasAprobadas;
-      if (hasFilter) {
-        aprobadas = todasAprobadas.filter(req => {
+      if (hasTypeFilter) {
+        aprobadas = aprobadas.filter(req => {
+          const m = parseRequestMeta(req);
+          return approvedTypeFilter === "permiso" ? m.isPermiso : !m.isPermiso;
+        });
+      }
+      if (hasDateFilter) {
+        aprobadas = aprobadas.filter(req => {
           const rInicio = req.inicio || "";
           const rFin = req.fin || "";
           const rRes = req.fechaResolucion || req.fechaSolicitud || "";
 
           let match = true;
           if (desdeVal && hastaVal) {
-            // Traslape de período de vacaciones o fecha de resolución dentro del rango
+            // Traslape de período o fecha de resolución dentro del rango
             const overlapVac = (rInicio && rFin && rInicio <= hastaVal && rFin >= desdeVal);
             const inRes = (rRes && rRes >= desdeVal && rRes <= hastaVal);
             match = overlapVac || inRes;
@@ -12475,10 +13308,12 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       const badgeAprobadas = document.getElementById("approved-counter-badge");
       if (badgeAprobadas) {
+        const permCount = aprobadas.filter(r => parseRequestMeta(r).isPermiso).length;
+        const vacCount = aprobadas.length - permCount;
         if (hasFilter) {
           badgeAprobadas.textContent = `${aprobadas.length} de ${todasAprobadas.length}`;
         } else {
-          badgeAprobadas.textContent = `${todasAprobadas.length} aprobada${todasAprobadas.length === 1 ? '' : 's'}`;
+          badgeAprobadas.textContent = `${vacCount} vac. · ${permCount} perm.`;
         }
       }
 
@@ -12486,14 +13321,16 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         approvedContainer.innerHTML = `
           <div class="p-4 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
             <span class="text-xl block mb-1">📋</span>
-            <p class="font-medium text-slate-600">${hasFilter ? 'No hay solicitudes aprobadas en el rango de fechas seleccionado.' : 'No hay solicitudes aprobadas aún.'}</p>
-            ${hasFilter ? `<button onclick="clearApprovedDateFilter()" class="mt-2 text-purple-600 font-bold hover:underline text-[11px]">Quitar filtro</button>` : ''}
+            <p class="font-medium text-slate-600">${hasFilter ? 'No hay solicitudes aprobadas que coincidan con el filtro.' : 'No hay solicitudes aprobadas aún.'}</p>
+            ${hasDateFilter ? `<button onclick="clearApprovedDateFilter()" class="mt-2 text-purple-600 font-bold hover:underline text-[11px]">Quitar filtro de fechas</button>` : ''}
+            ${hasTypeFilter ? `<button onclick="setApprovedTypeFilter('todos')" class="mt-2 ml-2 text-cyan-700 font-bold hover:underline text-[11px]">Ver todas</button>` : ''}
           </div>
         `;
         return;
       }
 
       aprobadas.forEach(req => {
+        const meta = parseRequestMeta(req);
         const emp = req.assignedEmployeeId ? employees.find(e => e.id === req.assignedEmployeeId) : (employees.find(e => e.cedula === req.rawCedula) || null);
         
         // Saldo al momento de la aprobación guardado en el registro histórico
@@ -12502,25 +13339,26 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           : (emp ? getVacationInfo(emp).saldo : 0);
 
         const card = document.createElement("div");
-        card.className = "p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 text-xs space-y-2 shadow-2xs hover:border-emerald-300 transition";
-        card.innerHTML = `
-          <div class="flex items-center justify-between border-b border-emerald-100 pb-1.5">
-            <div class="flex items-center gap-1.5">
-              <span class="font-mono font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] text-slate-700">${escapeHtml(req.codigo || 'SOL')}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ Aprobada</span>
-            </div>
-            <span class="text-[10px] text-slate-500 font-mono">${escapeHtml(req.fechaResolucion || req.fechaSolicitud || '')}</span>
-          </div>
+        card.className = meta.isPermiso
+          ? "p-3 rounded-xl border border-cyan-200 bg-cyan-50/40 text-xs space-y-2 shadow-2xs hover:border-cyan-300 transition"
+          : "p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 text-xs space-y-2 shadow-2xs hover:border-emerald-300 transition";
 
-          <!-- Datos del Vendedor / Colaborador -->
-          <div>
-            <strong class="text-slate-900 text-xs block leading-snug">${escapeHtml(emp ? emp.nombre : (req.rawNombre || '-'))}</strong>
-            <div class="text-[11px] text-slate-600">
-              Cédula: <strong>${escapeHtml(emp ? emp.cedula : (req.rawCedula || '-'))}</strong> · Puesto: <strong>${escapeHtml(emp ? emp.puesto : 'Vendedor')}</strong> (${escapeHtml(emp ? emp.departamento : (req.rawDepto || 'Ventas'))})
+        const detailsBoxHtml = meta.isPermiso ? `
+          <div class="bg-white p-2.5 rounded-xl border border-cyan-200 flex justify-between items-center text-[11px] shadow-2xs">
+            <div>
+              <div class="mb-1">
+                <span class="text-[10px] font-black text-cyan-900 bg-cyan-100 border border-cyan-300 px-2 py-0.5 rounded-full">🕐 Permiso Laboral</span>
+              </div>
+              <span class="text-slate-400 block text-[10px]">Día y Horario Autorizado:</span>
+              <span class="font-bold text-slate-800 text-xs">${escapeHtml(req.inicio)}</span>
+              <div class="text-cyan-800 font-black text-[11px] mt-0.5">${escapeHtml(meta.horarioDisplay)}</div>
+            </div>
+            <div class="text-right">
+              <span class="font-black text-cyan-700 text-xs">${escapeHtml(meta.duracionTexto || "Permiso")}</span>
+              <div class="text-[10px] text-slate-400">0 d. Kardex</div>
             </div>
           </div>
-
-          <!-- Fechas Solicitadas y Días -->
+        ` : `
           <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex justify-between items-center text-[11px] shadow-2xs">
             <div>
               <div class="mb-1">
@@ -12538,22 +13376,54 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
               <div class="text-[10px] text-slate-400">hábiles</div>
             </div>
           </div>
+        `;
 
-          <!-- Observación / Motivo -->
-          ${(req.rawMotivo || req.motivo) ? `
-            <div class="text-[11px] text-slate-600 italic bg-amber-50/70 p-1.5 rounded border border-amber-200/60">
-              <span class="font-semibold not-italic text-slate-700 text-[10px] block">Observación:</span>
-              "${escapeHtml(req.rawMotivo || req.motivo)}"
-            </div>
-          ` : ''}
-
-          <!-- Saldo al Momento de la Aprobación -->
+        const kardexFooterHtml = meta.isPermiso ? `
+          <div class="flex items-center justify-between pt-1 border-t border-cyan-200/70 text-[11px]">
+            <span class="text-slate-600 font-medium">Impacto en Kardex:</span>
+            <span class="font-bold text-cyan-900 bg-cyan-100 px-2 py-0.5 rounded text-[11px] border border-cyan-300">
+              0 días (Saldo: ${saldoAprobacion} d.)
+            </span>
+          </div>
+        ` : `
           <div class="flex items-center justify-between pt-1 border-t border-emerald-200/70 text-[11px]">
             <span class="text-slate-600 font-medium">Saldo al momento de aprobación:</span>
             <span class="font-black text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded text-xs border border-emerald-300">
               ${saldoAprobacion} días
             </span>
           </div>
+        `;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b ${meta.isPermiso ? 'border-cyan-100' : 'border-emerald-100'} pb-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] text-slate-700">${escapeHtml(req.codigo || (meta.isPermiso ? 'PER' : 'SOL'))}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.isPermiso ? 'bg-cyan-100 text-cyan-900 border border-cyan-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'}">${meta.isPermiso ? '✓ Permiso Aprobado' : '✓ Aprobada'}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 font-mono">${escapeHtml(req.fechaResolucion || req.fechaSolicitud || '')}</span>
+          </div>
+
+          <!-- Datos del Vendedor / Colaborador -->
+          <div>
+            <strong class="text-slate-900 text-xs block leading-snug">${escapeHtml(emp ? emp.nombre : (req.rawNombre || '-'))}</strong>
+            <div class="text-[11px] text-slate-600">
+              Cédula: <strong>${escapeHtml(emp ? emp.cedula : (req.rawCedula || '-'))}</strong> · Puesto: <strong>${escapeHtml(emp ? emp.puesto : 'Colaborador')}</strong> (${escapeHtml(emp ? emp.departamento : (req.rawDepto || 'General'))})
+            </div>
+          </div>
+
+          <!-- Fechas / Horario Solicitado -->
+          ${detailsBoxHtml}
+
+          <!-- Observación / Motivo -->
+          ${meta.cleanMotivo ? `
+            <div class="text-[11px] text-slate-600 italic bg-amber-50/70 p-1.5 rounded border border-amber-200/60">
+              <span class="font-semibold not-italic text-slate-700 text-[10px] block">${meta.isPermiso ? 'Motivo del Permiso:' : 'Observación:'}</span>
+              "${escapeHtml(meta.cleanMotivo)}"
+            </div>
+          ` : ''}
+
+          <!-- Impacto / Saldo al Momento de la Aprobación -->
+          ${kardexFooterHtml}
 
           <!-- Reenvío de correo y Ver Resolución -->
           <div class="flex items-center gap-1.5 pt-1">
@@ -12593,27 +13463,73 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
     }
 
-    function checkDepartmentOverlap(currentReq, assignedEmp) {
-      return vacationRequests.some(other => {
-        if (other.id === currentReq.id) return false;
-        if (other.estado !== "Aprobada") return false;
-        
-        const otherEmp = employees.find(e => e.id === other.assignedEmployeeId);
-        if (!otherEmp || otherEmp.departamento !== assignedEmp.departamento) return false;
+    function getRequestConflicts(currentReq, assignedEmp) {
+      const sameDeptConflicts = [];
+      const otherDeptConflicts = [];
+      const allConflicts = [];
+      if (!currentReq) return { sameDeptConflicts, otherDeptConflicts, allConflicts };
 
-        const curStart = new Date(currentReq.inicio);
-        const curEnd = new Date(currentReq.fin);
-        const othStart = new Date(other.inicio);
-        const othEnd = new Date(other.fin);
+      const curMeta = parseRequestMeta(currentReq);
+      const curStart = String(currentReq.inicio || "").slice(0, 10);
+      const curEnd = String(currentReq.fin || currentReq.inicio || "").slice(0, 10);
+      if (!curStart || !curEnd) return { sameDeptConflicts, otherDeptConflicts, allConflicts };
 
-        return (curStart <= othEnd && curEnd >= othStart);
+      const curStartMin = timeStrToMinutes(curMeta.horaInicio);
+      const curEndMin = timeStrToMinutes(curMeta.horaFin);
+      const assignedDept = assignedEmp ? String(assignedEmp.departamento || "").trim().toLowerCase() : "";
+
+      vacationRequests.forEach(other => {
+        if (!other || other.id === currentReq.id) return;
+        if (other.estado !== "Aprobada") return;
+
+        const othStart = String(other.inicio || "").slice(0, 10);
+        const othEnd = String(other.fin || other.inicio || "").slice(0, 10);
+        if (!othStart || !othEnd) return;
+
+        // 1. Verificar traslape de fechas
+        if (!(curStart <= othEnd && curEnd >= othStart)) return;
+
+        const othMeta = parseRequestMeta(other);
+
+        // 2. Si AMBOS son permisos en el mismo día, verificar traslape real de horario
+        if (curMeta.isPermiso && othMeta.isPermiso) {
+          const othStartMin = timeStrToMinutes(othMeta.horaInicio);
+          const othEndMin = timeStrToMinutes(othMeta.horaFin);
+          if (curStartMin !== null && curEndMin !== null && othStartMin !== null && othEndMin !== null) {
+            if (!(curStartMin < othEndMin && curEndMin > othStartMin)) {
+              return; // Mismo día pero horarios distintos que no chocan
+            }
+          }
+        }
+
+        const otherEmp = other.assignedEmployeeId
+          ? employees.find(e => e.id === other.assignedEmployeeId)
+          : (employees.find(e => e.cedula === other.rawCedula) || null);
+
+        const conflictEntry = { req: other, emp: otherEmp, meta: othMeta };
+        allConflicts.push(conflictEntry);
+
+        const otherDept = otherEmp ? String(otherEmp.departamento || "").trim().toLowerCase() : "";
+        if (assignedEmp && otherEmp && assignedDept && assignedDept === otherDept) {
+          sameDeptConflicts.push(conflictEntry);
+        } else {
+          otherDeptConflicts.push(conflictEntry);
+        }
       });
+
+      return { sameDeptConflicts, otherDeptConflicts, allConflicts };
+    }
+
+    function checkDepartmentOverlap(currentReq, assignedEmp) {
+      return getRequestConflicts(currentReq, assignedEmp).sameDeptConflicts.length > 0;
     }
 
     async function resolveVacation(reqId, newStatus) {
       const req = vacationRequests.find(r => r.id === reqId);
       if (!req) return;
 
+      const meta = parseRequestMeta(req);
+      const reqDias = meta.isPermiso ? 0 : (Number(req.dias) || 1);
       let emp = req.assignedEmployeeId ? employees.find(e => e.id === req.assignedEmployeeId) : (employees.find(e => e.cedula === req.rawCedula) || null);
 
       if (newStatus === "Aprobada") {
@@ -12625,18 +13541,28 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         emp = employees.find(e => e.id === req.assignedEmployeeId);
         const v = getVacationInfo(emp);
 
-        if (req.dias > v.saldo) {
-          alert(`No se puede aprobar: El colaborador solo dispone de ${v.saldo} días y solicitó ${req.dias} días.`);
+        if (!meta.isPermiso && reqDias > v.saldo) {
+          alert(`No se puede aprobar: El colaborador solo dispone de ${v.saldo} días y solicitó ${reqDias} días.`);
           return;
         }
 
-        if (checkDepartmentOverlap(req, emp)) {
-          const proceed = await uiConfirm(`ATENCIÓN: Coincide con vacaciones de otro colaborador del departamento de ${emp.departamento}. ¿Desea forzar la aprobación gerencial de todos modos?`, { danger: true, title: "Cruce de Vacaciones Detectado" });
+        const conflictInfo = getRequestConflicts(req, emp);
+        if (conflictInfo.sameDeptConflicts.length > 0) {
+          const conflictSummary = conflictInfo.sameDeptConflicts.map(c => {
+            const label = c.meta.isPermiso ? `Permiso (${c.meta.horarioDisplay})` : `Vacaciones (${c.req.inicio} al ${c.req.fin})`;
+            return `• ${c.emp.nombre}: ${label}`;
+          }).join("\n");
+          const proceed = await uiConfirm(
+            `ATENCIÓN: En el departamento de ${emp.departamento} ya existen solicitudes aprobadas que coinciden en fecha/horario:\n\n${conflictSummary}\n\n¿Desea forzar la aprobación gerencial de todos modos?`,
+            { danger: true, title: meta.isPermiso ? "Cruce de Permiso / Vacaciones Detectado" : "Cruce de Vacaciones Detectado" }
+          );
           if (!proceed) return;
         }
 
-        emp.diasDisfrutados = (emp.diasDisfrutados || 0) + req.dias;
-        saveData();
+        if (!meta.isPermiso) {
+          emp.diasDisfrutados = (emp.diasDisfrutados || 0) + reqDias;
+          saveData();
+        }
       }
 
       const todayStr = new Date().toISOString().split("T")[0];
@@ -12645,38 +13571,51 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       const vacResolutionData = {
         id: req.id,
-        codigo: req.codigo || ("SOL-" + Math.floor(1000 + Math.random() * 9000)),
+        codigo: req.codigo || ((meta.isPermiso ? "PER-" : "SOL-") + Math.floor(1000 + Math.random() * 9000)),
+        tipoSolicitud: meta.isPermiso ? "permiso" : "vacaciones",
         fechaSolicitud: req.fechaSolicitud || todayStr,
         cedula: emp ? emp.cedula : (req.rawCedula || "-"),
         nombre: emp ? emp.nombre : (req.rawNombre || "-"),
         puesto: emp ? emp.puesto : "Colaborador",
         departamento: emp ? emp.departamento : (req.rawDepto || "General"),
         correo: (emp && emp.correo) ? emp.correo : (req.rawCorreo || ""),
-        modalidad: req.modalidad || (Number(req.dias) === 12 ? "completa" : "fraccionada"),
+        modalidad: meta.isPermiso ? "permiso" : (req.modalidad || (Number(req.dias) === 12 ? "completa" : "fraccionada")),
         inicio: req.inicio,
         fin: req.fin,
-        dias: Number(req.dias || 1),
-        diasNaturales: req.diasNaturales || (Number(req.dias) === 12 ? 15 : Number(req.dias || 1)),
-        retornoLabores: req.retornoLabores || req.fechaRetorno || "",
-        motivo: req.rawMotivo || "",
+        horaInicio: meta.horaInicio,
+        horaFin: meta.horaFin,
+        duracionTexto: meta.duracionTexto,
+        horarioPermiso: meta.horarioDisplay,
+        dias: reqDias,
+        diasNaturales: meta.isPermiso ? 0 : (req.diasNaturales || (Number(req.dias) === 12 ? 15 : reqDias)),
+        retornoLabores: meta.isPermiso ? "" : (req.retornoLabores || req.fechaRetorno || ""),
+        motivo: meta.cleanMotivo || req.rawMotivo || "",
         assignedEmployeeId: req.assignedEmployeeId || (emp ? emp.id : ""),
         estado: newStatus,
-        saldoRestante: isAprobada ? vInfo.saldo : (emp ? vInfo.saldo : 0),
+        saldoRestante: vInfo.saldo,
         diasDisfrutadosTotal: emp ? (emp.diasDisfrutados || 0) : 0,
         fechaResolucion: todayStr,
         observacionesRRHH: isAprobada 
-          ? "Solicitud aprobada y rebajada del kardex de vacaciones oficial." 
+          ? (meta.isPermiso ? "Permiso laboral autorizado (no descuenta días del Kardex de vacaciones)." : "Solicitud aprobada y rebajada del kardex de vacaciones oficial.") 
           : "Solicitud no aprobada por necesidades operativas del departamento."
       };
 
       // 1. Actualizar estado local inmediatamente
       req.estado = newStatus;
+      req.tipoSolicitud = vacResolutionData.tipoSolicitud;
+      req.modalidad = vacResolutionData.modalidad;
+      req.horaInicio = meta.horaInicio;
+      req.horaFin = meta.horaFin;
+      req.duracionTexto = meta.duracionTexto;
+      req.horarioPermiso = meta.horarioDisplay;
+      req.dias = reqDias;
       req.fechaResolucion = todayStr;
-      req.saldoRestante = isAprobada ? vInfo.saldo : (emp ? vInfo.saldo : 0);
+      req.saldoRestante = vInfo.saldo;
+      req.observacionesRRHH = vacResolutionData.observacionesRRHH;
       saveData();
       renderVacationsModule();
       renderEmployeesTable();
-      showToast(`Solicitud ${newStatus.toLowerCase()} exitosamente`);
+      showToast(`${meta.isPermiso ? 'Permiso' : 'Solicitud'} ${newStatus.toLowerCase()} exitosamente`);
 
       // 2. Borrar registro en el Script de Vacaciones (hoja 'Vacaciones pendientes')
       const vacUrl = getVacationApiUrl();
@@ -12765,32 +13704,39 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       const req = vacationRequests.find(r => r.id === reqId);
       if (!req) return;
 
+      const meta = parseRequestMeta(req);
+      const reqDias = meta.isPermiso ? 0 : Number(req.dias || 1);
       const emp = req.assignedEmployeeId ? employees.find(e => e.id === req.assignedEmployeeId) : (employees.find(e => e.cedula === req.rawCedula) || null);
       const vInfo = emp ? getVacationInfo(emp) : { saldo: 0, totalAcumulado: 0 };
       const isAprobada = (req.estado === "Aprobada");
 
       const vacData = {
         id: req.id,
-        codigo: req.codigo || ("SOL-" + Math.floor(1000 + Math.random() * 9000)),
+        codigo: req.codigo || ((meta.isPermiso ? "PER-" : "SOL-") + Math.floor(1000 + Math.random() * 9000)),
+        tipoSolicitud: meta.isPermiso ? "permiso" : "vacaciones",
         fechaSolicitud: req.fechaSolicitud || "",
         cedula: emp ? emp.cedula : (req.rawCedula || "-"),
         nombre: emp ? emp.nombre : (req.rawNombre || "-"),
         puesto: emp ? emp.puesto : "Colaborador",
         departamento: emp ? emp.departamento : (req.rawDepto || "General"),
         correo: (emp && emp.correo) ? emp.correo : (req.rawCorreo || ""),
-        modalidad: req.modalidad || (Number(req.dias) === 12 ? "completa" : "fraccionada"),
+        modalidad: meta.isPermiso ? "permiso" : (req.modalidad || (Number(req.dias) === 12 ? "completa" : "fraccionada")),
         inicio: req.inicio,
         fin: req.fin,
-        dias: Number(req.dias || 1),
-        diasNaturales: req.diasNaturales || (Number(req.dias) === 12 ? 15 : Number(req.dias || 1)),
-        retornoLabores: req.retornoLabores || req.fechaRetorno || "",
-        motivo: req.rawMotivo || "",
+        horaInicio: meta.horaInicio,
+        horaFin: meta.horaFin,
+        duracionTexto: meta.duracionTexto,
+        horarioPermiso: meta.horarioDisplay,
+        dias: reqDias,
+        diasNaturales: meta.isPermiso ? 0 : (req.diasNaturales || (Number(req.dias) === 12 ? 15 : reqDias)),
+        retornoLabores: meta.isPermiso ? "" : (req.retornoLabores || req.fechaRetorno || ""),
+        motivo: meta.cleanMotivo || req.rawMotivo || req.motivo || "",
         assignedEmployeeId: req.assignedEmployeeId || (emp ? emp.id : ""),
         estado: req.estado,
         saldoRestante: (req.saldoRestante !== undefined && req.saldoRestante !== "") ? req.saldoRestante : vInfo.saldo,
         diasDisfrutadosTotal: emp ? (emp.diasDisfrutados || 0) : 0,
         fechaResolucion: req.fechaResolucion || new Date().toISOString().split("T")[0],
-        observacionesRRHH: req.observacionesRRHH || (isAprobada ? "Solicitud aprobada y rebajada del kardex de vacaciones oficial." : "Solicitud no aprobada por necesidades operativas.")
+        observacionesRRHH: req.observacionesRRHH || (isAprobada ? (meta.isPermiso ? "Permiso laboral autorizado (no descuenta días del Kardex de vacaciones)." : "Solicitud aprobada y rebajada del kardex de vacaciones oficial.") : "Solicitud no aprobada por necesidades operativas.")
       };
 
       currentVacResolutionData = vacData;
@@ -12803,31 +13749,78 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
     function showVacationResolutionModal(vac) {
       const isAprobada = (vac.estado === "Aprobada");
+      const meta = parseRequestMeta(vac);
+      const isPermiso = meta.isPermiso;
+
       const titleEl = document.getElementById("modal-vac-res-header-title");
       if (titleEl) {
-        titleEl.innerHTML = `<span>🌴</span> Notificación Oficial de Resolución de Vacaciones · ${vac.nombre}`;
+        titleEl.innerHTML = isPermiso
+          ? `<span>🕐</span> Notificación Oficial de Resolución de Permiso · ${escapeHtml(vac.nombre)}`
+          : `<span>🌴</span> Notificación Oficial de Resolución de Vacaciones · ${escapeHtml(vac.nombre)}`;
       }
 
       const container = document.getElementById("printable-vacation-resolution");
       if (!container) return;
 
       const statusBadge = isAprobada
-        ? `<div class="text-center py-2"><span class="inline-block px-5 py-2 rounded-lg font-bold text-sm bg-emerald-100 text-emerald-800 border-2 border-emerald-300 tracking-wide shadow-xs">✓ SOLICITUD APROBADA</span></div>`
-        : `<div class="text-center py-2"><span class="inline-block px-5 py-2 rounded-lg font-bold text-sm bg-rose-100 text-rose-800 border-2 border-rose-300 tracking-wide shadow-xs">✕ SOLICITUD RECHAZADA</span></div>`;
+        ? `<div class="text-center py-2"><span class="inline-block px-5 py-2 rounded-lg font-bold text-sm bg-emerald-100 text-emerald-800 border-2 border-emerald-300 tracking-wide shadow-xs">✓ ${isPermiso ? 'PERMISO APROBADO' : 'SOLICITUD APROBADA'}</span></div>`
+        : `<div class="text-center py-2"><span class="inline-block px-5 py-2 rounded-lg font-bold text-sm bg-rose-100 text-rose-800 border-2 border-rose-300 tracking-wide shadow-xs">✕ ${isPermiso ? 'PERMISO RECHAZADO' : 'SOLICITUD RECHAZADA'}</span></div>`;
 
-      const saldoRow = isAprobada
-        ? `<tr class="border-b border-slate-100 bg-emerald-50/50">
-             <td class="py-2 px-3 font-bold text-emerald-900 w-48">Días Descontados:</td>
-             <td class="py-2 px-3 font-bold text-emerald-900">${vac.dias} día(s) hábiles</td>
+      const saldoRow = isPermiso
+        ? `<tr class="border-b border-slate-100 ${isAprobada ? 'bg-cyan-50/60' : 'bg-rose-50/50'}">
+             <td class="py-2 px-3 font-bold ${isAprobada ? 'text-cyan-900' : 'text-rose-900'} w-48">Impacto en Kardex:</td>
+             <td class="py-2 px-3 font-bold ${isAprobada ? 'text-cyan-900' : 'text-rose-900'}">0 días (Permiso puntual no descuenta saldo de vacaciones)</td>
            </tr>
-           <tr class="border-b border-slate-100 bg-emerald-50/50">
-             <td class="py-2 px-3 font-bold text-emerald-900">Nuevo Saldo Disponible:</td>
-             <td class="py-2 px-3 font-bold text-emerald-900">${vac.saldoRestante !== undefined ? vac.saldoRestante : "-"} día(s) de vacaciones</td>
+           <tr class="border-b border-slate-100 ${isAprobada ? 'bg-cyan-50/60' : 'bg-rose-50/50'}">
+             <td class="py-2 px-3 font-bold ${isAprobada ? 'text-cyan-900' : 'text-rose-900'}">Saldo de Vacaciones Actual:</td>
+             <td class="py-2 px-3 font-bold ${isAprobada ? 'text-cyan-900' : 'text-rose-900'}">${vac.saldoRestante !== undefined ? vac.saldoRestante : "-"} día(s) disponibles (sin cambios)</td>
            </tr>`
-        : `<tr class="border-b border-slate-100 bg-rose-50/50">
-             <td class="py-2 px-3 font-bold text-rose-900 w-48">Días Descontados:</td>
-             <td class="py-2 px-3 font-bold text-rose-900">0 días (No se rebajan de su saldo)</td>
-           </tr>`;
+        : (isAprobada
+          ? `<tr class="border-b border-slate-100 bg-emerald-50/50">
+               <td class="py-2 px-3 font-bold text-emerald-900 w-48">Días Descontados:</td>
+               <td class="py-2 px-3 font-bold text-emerald-900">${vac.dias} día(s) hábiles</td>
+             </tr>
+             <tr class="border-b border-slate-100 bg-emerald-50/50">
+               <td class="py-2 px-3 font-bold text-emerald-900">Nuevo Saldo Disponible:</td>
+               <td class="py-2 px-3 font-bold text-emerald-900">${vac.saldoRestante !== undefined ? vac.saldoRestante : "-"} día(s) de vacaciones</td>
+             </tr>`
+          : `<tr class="border-b border-slate-100 bg-rose-50/50">
+               <td class="py-2 px-3 font-bold text-rose-900 w-48">Días Descontados:</td>
+               <td class="py-2 px-3 font-bold text-rose-900">0 días (No se rebajan de su saldo)</td>
+             </tr>`);
+
+      const detailRowsHtml = isPermiso ? `
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-3 text-slate-600">Tipo de Solicitud:</td>
+          <td class="py-2 px-3 font-bold text-cyan-900">🕐 Permiso Laboral (Día específico por horas)</td>
+        </tr>
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-3 text-slate-600">Día del Permiso:</td>
+          <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(vac.inicio)}</td>
+        </tr>
+        <tr class="border-b border-slate-100 bg-cyan-50/40">
+          <td class="py-2 px-3 text-slate-700 font-bold">Horario Autorizado / Solicitado:</td>
+          <td class="py-2 px-3 font-bold text-cyan-900">🕐 ${escapeHtml(meta.horarioDisplay)}</td>
+        </tr>
+      ` : `
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-3 text-slate-600">Modalidad de Disfrute:</td>
+          <td class="py-2 px-3 font-bold text-purple-900">${(vac.modalidad === 'completa' || Number(vac.dias) === 12) ? '🏖️ Período Completo (15 días naturales / 2 semanas)' : '📅 Días Fraccionados (Conteo Lunes a Viernes)'}</td>
+        </tr>
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-3 text-slate-600">Periodo Solicitado:</td>
+          <td class="py-2 px-3 font-bold text-slate-900">Del ${escapeHtml(vac.inicio)} al ${escapeHtml(vac.fin)}</td>
+        </tr>
+        ${vac.retornoLabores ? `
+        <tr class="border-b border-slate-100 bg-emerald-50/50">
+          <td class="py-2 px-3 text-slate-700 font-bold">Retorno Oficial a Labores:</td>
+          <td class="py-2 px-3 font-bold text-emerald-800">🗓️ ${escapeHtml(vac.retornoLabores)}</td>
+        </tr>` : ''}
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-3 text-slate-600">Días a Rebajar del Saldo:</td>
+          <td class="py-2 px-3 font-bold text-slate-900">${vac.dias} día(s) hábiles de ley</td>
+        </tr>
+      `;
 
       container.innerHTML = `
         <!-- Recuadro 1: Empresa -->
@@ -12843,18 +13836,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         <!-- Recuadro 2: Datos del Colaborador -->
         <div class="border-2 border-slate-900 rounded-xl p-4 bg-white text-xs leading-relaxed">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><span class="font-bold text-slate-700">Colaborador:</span> <span class="font-bold text-slate-950 uppercase">${vac.nombre}</span></div>
-            <div><span class="font-bold text-slate-700">Cédula:</span> <span class="font-mono">${vac.cedula}</span></div>
-            <div><span class="font-bold text-slate-700">Departamento:</span> ${vac.departamento}</div>
-            <div><span class="font-bold text-slate-700">Puesto:</span> ${vac.puesto || 'Colaborador'}</div>
-            <div class="sm:col-span-2"><span class="font-bold text-slate-700">Correo Electrónico:</span> <span class="font-mono text-purple-700 font-bold">${vac.correo || '<em class="text-amber-600 font-normal">Sin correo registrado</em>'}</span></div>
+            <div><span class="font-bold text-slate-700">Colaborador:</span> <span class="font-bold text-slate-950 uppercase">${escapeHtml(vac.nombre)}</span></div>
+            <div><span class="font-bold text-slate-700">Cédula:</span> <span class="font-mono">${escapeHtml(vac.cedula)}</span></div>
+            <div><span class="font-bold text-slate-700">Departamento:</span> ${escapeHtml(vac.departamento)}</div>
+            <div><span class="font-bold text-slate-700">Puesto:</span> ${escapeHtml(vac.puesto || 'Colaborador')}</div>
+            <div class="sm:col-span-2"><span class="font-bold text-slate-700">Correo Electrónico:</span> <span class="font-mono text-purple-700 font-bold">${vac.correo ? escapeHtml(vac.correo) : '<em class="text-amber-600 font-normal">Sin correo registrado</em>'}</span></div>
           </div>
         </div>
 
         <!-- Recuadro 3: Resolución Oficial -->
         <div class="border-2 border-slate-900 rounded-xl p-4 bg-white text-xs space-y-3">
           <div class="text-center font-bold text-sm tracking-wide text-slate-950 border-b pb-2">
-            NOTIFICACIÓN OFICIAL DE SOLICITUD DE VACACIONES
+            ${isPermiso ? 'NOTIFICACIÓN OFICIAL DE SOLICITUD DE PERMISO' : 'NOTIFICACIÓN OFICIAL DE SOLICITUD DE VACACIONES'}
           </div>
 
           ${statusBadge}
@@ -12863,49 +13856,37 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             <tbody>
               <tr class="border-b border-slate-100">
                 <td class="py-2 px-3 text-slate-600 w-48">Código de Solicitud:</td>
-                <td class="py-2 px-3 font-mono font-bold text-slate-900">${vac.codigo}</td>
+                <td class="py-2 px-3 font-mono font-bold text-slate-900">${escapeHtml(vac.codigo)}</td>
               </tr>
               <tr class="border-b border-slate-100">
                 <td class="py-2 px-3 text-slate-600">Fecha de Solicitud:</td>
-                <td class="py-2 px-3">${vac.fechaSolicitud || "-"}</td>
+                <td class="py-2 px-3">${escapeHtml(vac.fechaSolicitud || "-")}</td>
               </tr>
-              <tr class="border-b border-slate-100">
-                <td class="py-2 px-3 text-slate-600">Modalidad de Disfrute:</td>
-                <td class="py-2 px-3 font-bold text-purple-900">${(vac.modalidad === 'completa' || Number(vac.dias) === 12) ? '🏖️ Período Completo (15 días naturales / 2 semanas)' : '📅 Días Fraccionados (Conteo Lunes a Viernes)'}</td>
-              </tr>
-              <tr class="border-b border-slate-100">
-                <td class="py-2 px-3 text-slate-600">Periodo Solicitado:</td>
-                <td class="py-2 px-3 font-bold text-slate-900">Del ${vac.inicio} al ${vac.fin}</td>
-              </tr>
-              ${vac.retornoLabores ? `
-              <tr class="border-b border-slate-100 bg-emerald-50/50">
-                <td class="py-2 px-3 text-slate-700 font-bold">Retorno Oficial a Labores:</td>
-                <td class="py-2 px-3 font-bold text-emerald-800">🗓️ ${vac.retornoLabores}</td>
-              </tr>` : ''}
-              <tr class="border-b border-slate-100">
-                <td class="py-2 px-3 text-slate-600">Días a Rebajar del Saldo:</td>
-                <td class="py-2 px-3 font-bold text-slate-900">${vac.dias} día(s) hábiles de ley</td>
-              </tr>
+              ${detailRowsHtml}
               ${saldoRow}
               <tr class="border-b border-slate-100">
                 <td class="py-2 px-3 text-slate-600">Motivo / Justificación:</td>
-                <td class="py-2 px-3 text-slate-800">${vac.motivo || "No especificado"}</td>
+                <td class="py-2 px-3 text-slate-800">${escapeHtml(meta.cleanMotivo || vac.motivo || "No especificado")}</td>
               </tr>
               <tr class="border-b border-slate-100">
                 <td class="py-2 px-3 text-slate-600">Fecha de Resolución:</td>
-                <td class="py-2 px-3 font-bold text-slate-900">${vac.fechaResolucion}</td>
+                <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(vac.fechaResolucion)}</td>
               </tr>
               <tr>
                 <td class="py-2 px-3 text-slate-600">Observaciones de RRHH:</td>
-                <td class="py-2 px-3 italic text-slate-700">${vac.observacionesRRHH}</td>
+                <td class="py-2 px-3 italic text-slate-700">${escapeHtml(vac.observacionesRRHH)}</td>
               </tr>
             </tbody>
           </table>
 
           <div class="pt-2 border-t border-dashed border-slate-300 text-[11px] text-slate-500 leading-relaxed">
-            ${isAprobada 
-              ? "Recordatorio: Sírvase reintegrarse puntualmente a sus labores al concluir el periodo autorizado. Cualquier consulta puede canalizarla con Recursos Humanos." 
-              : "Para mayor información sobre la reprogramación de sus días de vacaciones, coordine con su jefatura inmediata o con Recursos Humanos."}
+            ${isPermiso
+              ? (isAprobada
+                  ? "Recordatorio: Sírvase respetar el horario autorizado del permiso y reintegrarse puntualmente a sus labores. Cualquier ajuste coordínelo con Recursos Humanos."
+                  : "Para mayor información sobre la reprogramación de su permiso, coordine con su jefatura inmediata o con Recursos Humanos.")
+              : (isAprobada 
+                  ? "Recordatorio: Sírvase reintegrarse puntualmente a sus labores al concluir el periodo autorizado. Cualquier consulta puede canalizarla con Recursos Humanos." 
+                  : "Para mayor información sobre la reprogramación de sus días de vacaciones, coordine con su jefatura inmediata o con Recursos Humanos.")}
           </div>
         </div>
 
@@ -12945,77 +13926,56 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
     let currentExtraTipo = "extra_normal";
     let currentExtraMode = "distribuir"; // 'distribuir' (reparto L-V) | 'fecha_unica'
 
-    // Obtener los días hábiles (Lunes a Viernes, excluyendo Sábados y Domingos) de la quincena
+    // Obtener los días hábiles (Lunes a Viernes, excluyendo Sábados y Domingos) dentro del corte de horas extra de la quincena
     function getQuincenaBusinessDays(emp, periodStr, ignoreHireDate = false) {
       const targetPeriod = periodStr || (typeof currentPeriod !== "undefined" ? currentPeriod : "");
-      const pInfo = parsePeriodDates(targetPeriod);
-      if (!pInfo) {
+      const range = getExtraHoursDateRange(targetPeriod);
+      if (!range) {
         return [new Date().toISOString().slice(0, 10)];
       }
 
-      const y = pInfo.year;
-      const m = pInfo.month;
       const pad = (n) => String(n).padStart(2, "0");
+      const fmtIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-      let startDay = pInfo.isFirst ? 1 : 16;
-      let endDay = pInfo.isFirst ? 15 : new Date(y, m, 0).getDate();
+      let effectiveStart = range.startDate;
+      let effectiveEnd = range.endDate;
 
-      // Si se desea considerar la fecha de ingreso (ej. colaborador ingresó a mitad de quincena)
+      // Si se desea considerar la fecha de ingreso (ej. colaborador ingresó dentro del corte quincenal)
       if (emp && emp.fechaIngreso && !ignoreHireDate) {
         const normIngreso = normalizeDateStr(emp.fechaIngreso);
-        if (normIngreso) {
-          const parts = normIngreso.split("-");
-          const ingY = parseInt(parts[0], 10);
-          const ingM = parseInt(parts[1], 10);
-          const ingD = parseInt(parts[2], 10);
-          if (ingY === y && ingM === m) {
-            if (pInfo.isFirst && ingD >= 1 && ingD <= 15) {
-              startDay = Math.max(startDay, ingD);
-            } else if (!pInfo.isFirst && ingD >= 16) {
-              startDay = Math.max(startDay, ingD);
-            }
-          }
+        if (normIngreso && normIngreso > effectiveStart && normIngreso <= effectiveEnd) {
+          effectiveStart = normIngreso;
         }
       }
 
-      // Si fue dado de baja durante esta quincena
+      // Si fue dado de baja durante este corte quincenal
       if (emp && emp.fechaSalida && emp.estado === "inactivo") {
         const normSalida = normalizeDateStr(emp.fechaSalida);
-        if (normSalida) {
-          const parts = normSalida.split("-");
-          const salY = parseInt(parts[0], 10);
-          const salM = parseInt(parts[1], 10);
-          const salD = parseInt(parts[2], 10);
-          if (salY === y && salM === m) {
-            if (pInfo.isFirst && salD <= 15) {
-              endDay = Math.min(endDay, salD);
-            } else if (!pInfo.isFirst && salD >= 16) {
-              endDay = Math.min(endDay, salD);
-            }
+        if (normSalida && normSalida >= effectiveStart && normSalida < effectiveEnd) {
+          effectiveEnd = normSalida;
+        }
+      }
+
+      const collectWeekdays = (minStr, maxStr) => {
+        const list = [];
+        const cur = new Date(range.startObj.getFullYear(), range.startObj.getMonth(), range.startObj.getDate());
+        const endTime = range.endObj.getTime();
+        while (cur.getTime() <= endTime) {
+          const iso = fmtIso(cur);
+          const dow = cur.getDay(); // 0 = Domingo, 6 = Sábado
+          if (dow !== 0 && dow !== 6 && iso >= minStr && iso <= maxStr) {
+            list.push(iso);
           }
+          cur.setDate(cur.getDate() + 1);
         }
-      }
+        return list;
+      };
 
-      const businessDays = [];
-      for (let day = startDay; day <= endDay; day++) {
-        const d = new Date(y, m - 1, day);
-        const dow = d.getDay(); // 0 = Domingo, 6 = Sábado
-        if (dow !== 0 && dow !== 6) {
-          businessDays.push(`${y}-${pad(m)}-${pad(day)}`);
-        }
-      }
+      let businessDays = collectWeekdays(effectiveStart, effectiveEnd);
 
-      // Si el rango específico no arrojó días hábiles, usar todos los días hábiles regulares de la quincena
+      // Si el rango específico no arrojó días hábiles, usar todos los días hábiles del corte de la quincena
       if (businessDays.length === 0) {
-        const fullStart = pInfo.isFirst ? 1 : 16;
-        const fullEnd = pInfo.isFirst ? 15 : new Date(y, m, 0).getDate();
-        for (let day = fullStart; day <= fullEnd; day++) {
-          const d = new Date(y, m - 1, day);
-          const dow = d.getDay();
-          if (dow !== 0 && dow !== 6) {
-            businessDays.push(`${y}-${pad(m)}-${pad(day)}`);
-          }
-        }
+        businessDays = collectWeekdays(range.startDate, range.endDate);
       }
 
       return businessDays;
@@ -13217,7 +14177,24 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       updateExtraPreview();
     }
 
+    function updateExtraSingleDateHint() {
+      const hintEl = document.getElementById("extra-single-date-cutoff-hint");
+      if (!hintEl) return;
+      const range = getExtraHoursDateRange(currentPeriod);
+      const dateVal = document.getElementById("extra-date")?.value;
+      const targetPeriodForDate = dateVal ? getPeriodForExtraDate(dateVal) : null;
+
+      if (dateVal && targetPeriodForDate && targetPeriodForDate !== currentPeriod) {
+        hintEl.className = "text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1 font-medium";
+        hintEl.textContent = `ℹ️ Por cierre anticipado de extras, la fecha ${formatDateCR(dateVal)} se pagará en ${targetPeriodForDate} (corte de ${currentPeriod}: ${range ? range.rangeLabel : ""}).`;
+      } else if (range) {
+        hintEl.className = "text-[11px] text-purple-700 mt-1";
+        hintEl.textContent = `Corte de extras para ${currentPeriod}: del ${range.rangeLabel}.`;
+      }
+    }
+
     function updateExtraPreview() {
+      updateExtraSingleDateHint();
       const empSelect = document.getElementById("extra-employee-select");
       if (!empSelect) return;
       const empId = empSelect.value;
@@ -13295,20 +14272,15 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         const hireText = document.getElementById("extra-dist-hire-text");
         const distHireCheck = document.getElementById("extra-dist-from-hire");
 
-        // Si el colaborador ingresó durante la quincena actual, mostrar opción de ingreso
+        // Si el colaborador ingresó durante el corte de la quincena actual, mostrar opción de ingreso
         let isMidQuincenaHire = false;
-        if (emp.fechaIngreso) {
-          const pInfo = parsePeriodDates(currentPeriod);
-          if (pInfo) {
-            const pad = (n) => String(n).padStart(2, "0");
-            const pStart = `${pInfo.year}-${pad(pInfo.month)}-${pad(pInfo.isFirst ? 1 : 16)}`;
-            const pEnd = `${pInfo.year}-${pad(pInfo.month)}-${pad(pInfo.isFirst ? 15 : new Date(pInfo.year, pInfo.month, 0).getDate())}`;
-            const normIng = normalizeDateStr(emp.fechaIngreso);
-            if (normIng && normIng > pStart && normIng <= pEnd) {
-              isMidQuincenaHire = true;
-              if (hireContainer) hireContainer.classList.remove("hidden");
-              if (hireText) hireText.textContent = `Repartir desde su fecha de ingreso (${formatDateCR(normIng)})`;
-            }
+        const activeRange = getExtraHoursDateRange(currentPeriod);
+        if (emp.fechaIngreso && activeRange) {
+          const normIng = normalizeDateStr(emp.fechaIngreso);
+          if (normIng && normIng > activeRange.startDate && normIng <= activeRange.endDate) {
+            isMidQuincenaHire = true;
+            if (hireContainer) hireContainer.classList.remove("hidden");
+            if (hireText) hireText.textContent = `Repartir desde su fecha de ingreso (${formatDateCR(normIng)})`;
           }
         }
         if (!isMidQuincenaHire && hireContainer) {
@@ -13323,12 +14295,20 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         const countBadge = document.getElementById("extra-dist-days-count");
         const dDesc = document.getElementById("extra-dist-days-desc");
 
-        if (pLabel) pLabel.textContent = `Quincena activa: ${currentPeriod}`;
+        if (pLabel) {
+          pLabel.textContent = activeRange
+            ? `${currentPeriod} (Corte: ${activeRange.rangeLabel})`
+            : `Quincena activa: ${currentPeriod}`;
+        }
         if (countBadge) countBadge.textContent = `${bDays.length} días hábiles (L-V)`;
         if (dDesc) {
-          dDesc.textContent = `Se repartirán las ${hours}h entre los ${bDays.length} días hábiles (${perDay.toFixed(2)}h/día de Lunes a Viernes, excluyendo Sábados y Domingos).`;
+          dDesc.textContent = activeRange
+            ? `Se repartirán las ${hours}h entre los ${bDays.length} días hábiles (${perDay.toFixed(2)}h/día, del ${activeRange.startFormatted} al ${activeRange.endFormatted}, excluyendo Sábados y Domingos).`
+            : `Se repartirán las ${hours}h entre los ${bDays.length} días hábiles (${perDay.toFixed(2)}h/día de Lunes a Viernes, excluyendo Sábados y Domingos).`;
         }
       }
+
+      updateExtraSingleDateHint();
 
       // Previsualización de Monto Total
       let amount = 0;
@@ -13377,7 +14357,10 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       const badgeHeader = document.getElementById("extras-periodo-badge");
       if (badgeHeader) {
-        badgeHeader.textContent = currentPeriod;
+        const range = getExtraHoursDateRange(currentPeriod);
+        badgeHeader.textContent = range
+          ? `${currentPeriod} · Corte: ${range.rangeLabel}`
+          : currentPeriod;
       }
 
       if (periodRecords.length === 0) {
@@ -13523,6 +14506,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         const dateInput = document.getElementById("extra-date");
         const date = (dateInput && dateInput.value) || new Date().toISOString().slice(0, 10);
         const amount = isDiaCompleto ? (emp.salarioMensual / 30) : (hours * customRate);
+        const effectivePeriod = getPeriodForExtraDate(date) || currentPeriod;
 
         const newRecord = {
           id: "ex-" + Date.now(),
@@ -13537,7 +14521,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           horas: hours,
           tarifaHora: isDiaCompleto ? null : customRate,
           motivo: motive,
-          periodo: currentPeriod,
+          periodo: effectivePeriod,
           montoCalculado: amount
         };
 
@@ -13550,6 +14534,9 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           msg = `Se registraron ${hours}h extra en feriado (${formatCRC(amount)}) para ${emp.nombre}`;
         } else {
           msg = `Se registraron ${hours}h extra (${formatCRC(amount)}) para ${emp.nombre}`;
+        }
+        if (effectivePeriod !== currentPeriod) {
+          msg += ` (Aplicado en ${effectivePeriod} por cierre anticipado)`;
         }
         showToast(msg, "success");
       }
@@ -13625,6 +14612,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           pSel.appendChild(opt);
         });
       }
+      updateRelojCutoffHint();
 
       // Limpiar archivo y resultados previos
       const fileInput = document.getElementById("input-file-reloj");
@@ -14073,7 +15061,16 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
     }
 
+    function updateRelojCutoffHint() {
+      const hintEl = document.getElementById("reloj-periodo-cutoff-hint");
+      const selPeriod = document.getElementById("reloj-periodo-select")?.value || currentPeriod;
+      if (!hintEl) return;
+      const range = getExtraHoursDateRange(selPeriod);
+      hintEl.textContent = range ? `Corte de extras: ${range.rangeLabel}` : "";
+    }
+
     function recalcRelojPreview() {
+      updateRelojCutoffHint();
       if (parsedRelojPunches && parsedRelojPunches.length > 0) {
         processRelojPunches(parsedRelojPunches);
       }
@@ -14173,7 +15170,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           horas: res.otHours,
           tarifaHora: res.tarifa,
           motivo: `Reloj Marcador #${res.empCode} (Salida: ${res.exitTime})`,
-          periodo: targetPeriod,
+          periodo: getPeriodForExtraDate(res.date) || targetPeriod,
           montoCalculado: res.monto,
           codigoReloj: res.empCode
         };
@@ -15627,6 +16624,17 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
                     inc.assignedEmployeeId = matchedEmp.id;
                   }
                 }
+              }
+              // Normalizar metadatos de permiso si aplica
+              const incMeta = parseRequestMeta(inc);
+              if (incMeta.isPermiso) {
+                inc.tipoSolicitud = "permiso";
+                inc.modalidad = "permiso";
+                inc.dias = 0;
+                inc.horaInicio = incMeta.horaInicio;
+                inc.horaFin = incMeta.horaFin;
+                inc.duracionTexto = incMeta.duracionTexto;
+                inc.horarioPermiso = incMeta.horarioDisplay;
               }
               mergedList.push(inc);
             }
