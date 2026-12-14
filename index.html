@@ -9928,6 +9928,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       return currentPeriod;
     }
 
+    let isLoadingFromSheets = false;
+
     async function loadFromSheets(isSilent = false, isAutoOnLoad = false) {
       if (!sheetsApiUrl) {
         if (!isSilent && !isAutoOnLoad) {
@@ -9943,12 +9945,18 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         updateSyncIndicator("offline");
         return;
       }
+      if (isLoadingFromSheets) {
+        return;
+      }
 
+      isLoadingFromSheets = true;
       showToast("☁️ Descargando información oficial desde la base de datos...");
       updateSyncIndicator("syncing", "Descargando...");
 
+      let timeoutId = null;
       try {
-        let getAllUrl = sheetsApiUrl + "?action=getAll";
+        const cleanBaseUrl = String(sheetsApiUrl).trim();
+        let getAllUrl = cleanBaseUrl + (cleanBaseUrl.includes("?") ? "&" : "?") + "action=getAll&_ts=" + Date.now();
         try {
           const rawSession = sessionStorage.getItem("hc_auth_user") || localStorage.getItem("hc_auth_user");
           if (rawSession) {
@@ -9958,9 +9966,21 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             }
           }
         } catch(sessionErr) {}
-        const resp = await fetch(getAllUrl);
+
+        const fetchOpts = { cache: "no-store" };
+        if (typeof AbortController !== "undefined") {
+          const controller = new AbortController();
+          fetchOpts.signal = controller.signal;
+          timeoutId = setTimeout(() => controller.abort(), 30000);
+        }
+
+        const resp = await fetch(getAllUrl, fetchOpts);
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        if (resp && resp.ok === false) {
+          throw new Error(`HTTP ${resp.status} ${resp.statusText || ""}`.trim());
+        }
         const json = await resp.json();
-        if (json.status === "success" && json.data) {
+        if (json && json.status === "success" && json.data) {
           // Detectar si el endpoint responde con el formato del script de vacaciones móviles
           if (Array.isArray(json.data) || json.pendientes !== undefined) {
             updateSyncIndicator("error", "Script incompatible");
@@ -10126,34 +10146,52 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           recalcEmployeeExtraHours(currentPeriod);
 
           saveData();
-          renderPeriodSelector();
-          updateQuincenaControlHeader();
-          renderHolidayAlert();
-          renderEmployeesTable();
-          renderPayrollTable();
-          renderExtrasModule();
-          renderVacationsModule();
-          renderAguinaldoModule();
-          renderAccountingModule();
-          renderMaestroRebajosTable();
-          renderGastosTable();
-          updateProveedoresUI();
-          populateSelects();
+          const safeRender = (fn) => { try { if (typeof fn === "function") fn(); } catch (rErr) { console.warn("Error renderizando módulo tras descarga:", rErr); } };
+          safeRender(renderPeriodSelector);
+          safeRender(updateQuincenaControlHeader);
+          safeRender(renderHolidayAlert);
+          safeRender(renderEmployeesTable);
+          safeRender(renderPayrollTable);
+          safeRender(renderExtrasModule);
+          safeRender(renderVacationsModule);
+          safeRender(renderAguinaldoModule);
+          safeRender(renderAccountingModule);
+          safeRender(renderMaestroRebajosTable);
+          safeRender(renderGastosTable);
+          safeRender(updateProveedoresUI);
+          safeRender(populateSelects);
 
           updateSyncIndicator("synced");
           const empCount = (employees && employees.length) || 0;
           if (!isSilent) {
             showToast(`✅ ¡Información cargada desde la base de datos! (${empCount} colaboradores)`);
           }
+        } else {
+          const serverMsg = (json && json.message) ? json.message : "Respuesta inesperada del servidor de Google Sheets.";
+          console.warn("Respuesta no exitosa al descargar desde Google Sheets:", json);
+          updateSyncIndicator("error", "Error de descarga");
+          showToast(`⚠️ Error al descargar: ${serverMsg}`, "danger");
+          if (!isAutoOnLoad && !isSilent) {
+            alert(`No se pudo descargar la información desde Google Sheets.\n\nDetalle del servidor:\n${serverMsg}`);
+          }
         }
       } catch (err) {
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        const isTimeout = err && (err.name === "AbortError" || String(err).includes("AbortError"));
         console.warn("Error al descargar desde la base de datos:", err);
-        updateSyncIndicator(navigator.onLine ? "synced" : "offline");
+        updateSyncIndicator(navigator.onLine ? "error" : "offline", isTimeout ? "Tiempo agotado" : (navigator.onLine ? "Error de descarga" : "Sin conexión"));
         if (!isAutoOnLoad && !isSilent) {
-          alert("Verifica que el script esté implementado con permisos 'Cualquier usuario' y tu conexión a internet.");
+          alert(isTimeout
+            ? "La descarga tardó demasiado (>30s) y fue cancelada. Verifique la conexión y reintente."
+            : "Verifica que el script esté implementado con permisos 'Cualquier usuario' y tu conexión a internet.\n\nDetalle: " + (err && err.message ? err.message : err));
         } else {
-          showToast("⚠️ No se pudo descargar desde la base de datos. Mostrando datos locales.");
+          showToast(isTimeout
+            ? "⚠️ La descarga tardó demasiado. Haz clic en el botón de sincronización para reintentar."
+            : "⚠️ No se pudo descargar desde la base de datos. Mostrando datos locales.");
         }
+      } finally {
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        isLoadingFromSheets = false;
       }
     }
 
