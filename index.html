@@ -2281,7 +2281,13 @@
         </div>
 
         <!-- Tarjetas de Métricas en Tiempo Real (Cuentas por Pagar) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="space-y-2">
+          <div id="gastos-kpi-scope-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900 font-semibold">
+            <span id="gastos-kpi-scope-text">🔍 Mostrando totales filtrados</span>
+            <button type="button" onclick="clearGastosFilters()" class="text-indigo-700 hover:text-indigo-950 underline font-bold cursor-pointer">Limpiar filtros</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-gradient-to-br from-slate-50 to-indigo-50/40 p-4 rounded-xl border border-slate-200 shadow-2xs">
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
               <span>Total Cuentas por Pagar</span>
@@ -2324,6 +2330,7 @@
             <div class="text-[11px] text-purple-600 mt-1 flex items-center gap-1">
               <span>Impuesto deducible reportado</span>
             </div>
+          </div>
           </div>
         </div>
 
@@ -2426,6 +2433,12 @@
               <option value="">Todos los Meses</option>
             </select>
 
+            <select id="filter-gastos-proveedor" 
+                    onchange="renderGastosTable()" 
+                    class="px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-2xs max-w-[230px]">
+              <option value="">Todos los Proveedores</option>
+            </select>
+
             <select id="filter-gastos-estado" 
                     onchange="renderGastosTable()" 
                     class="px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-2xs font-semibold">
@@ -2436,10 +2449,15 @@
             </select>
           </div>
 
-          <div class="text-xs text-slate-500 text-right flex items-center justify-end gap-1.5 font-medium">
-            <span>Mostrando:</span>
-            <span id="gastos-filtered-count" class="font-bold text-slate-900 font-mono">0</span>
-            <span>gastos</span>
+          <div class="text-xs text-slate-500 text-right flex items-center justify-end gap-2 font-medium">
+            <button type="button" id="btn-clear-gastos-filters" onclick="clearGastosFilters()" class="hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold border border-slate-200 transition cursor-pointer">
+              ✕ Limpiar filtros
+            </button>
+            <div class="flex items-center gap-1.5">
+              <span>Mostrando:</span>
+              <span id="gastos-filtered-count" class="font-bold text-slate-900 font-mono">0</span>
+              <span>gastos</span>
+            </div>
           </div>
         </div>
 
@@ -2659,16 +2677,22 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
-                    <span>🔔</span> Avisos Automáticos a Administración (Vacaciones y Permisos)
+                    <span>🔔</span> Trigger 1: Avisos a Administración (Vacaciones y Permisos · 7:00 a. m.)
                   </h4>
                   <p class="text-[11px] text-indigo-800 mt-0.5">
-                    El Script Principal revisa diariamente mediante activador (Trigger) y envía un correo con el logo de la empresa antes de la salida o permiso.
+                    El Script Principal revisa diariamente mediante activador real en Google y envía un correo con el logo de la empresa antes de la salida o permiso.
                   </p>
                 </div>
-                <div id="reminder-trigger-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-slate-400"></span> Trigger pendiente
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <div id="reminder-trigger-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin verificar en Google
+                  </div>
+                  <button type="button" onclick="refreshTriggerStatusFromGas(false)" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-300 transition cursor-pointer" title="Consultar directamente ScriptApp.getProjectTriggers() en Google Apps Script">
+                    🔄 Estado Real
+                  </button>
                 </div>
               </div>
+              <div id="reminder-trigger-lastrun" class="text-[10px] text-indigo-700 font-medium hidden"></div>
 
               <div class="space-y-1.5">
                 <label for="reminder-admin-emails-input" class="block text-[11px] font-bold text-indigo-950">
@@ -2714,11 +2738,49 @@
                 <button type="button" onclick="activateReminderTriggerInGas()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold px-3 py-2 rounded-lg text-xs transition border border-purple-300 flex items-center gap-1.5 cursor-pointer">
                   <span>⚡</span> Activar Trigger Diario (7:00 a. m.)
                 </button>
+                <button type="button" onclick="deactivateReminderTriggerInGas()" class="bg-white hover:bg-rose-50 text-rose-800 font-bold px-3 py-2 rounded-lg text-xs transition border border-rose-200 flex items-center gap-1.5 cursor-pointer" title="Elimina el activador diario de recordatorios en Google Apps Script">
+                  <span>⏹️</span> Desactivar Trigger
+                </button>
                 <button type="button" onclick="triggerAdminRemindersNow(false)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg text-xs transition shadow flex items-center gap-1.5 cursor-pointer">
                   <span>✉️</span> Enviar Avisos Pendientes de Hoy
                 </button>
                 <button type="button" onclick="triggerAdminRemindersNow(true)" class="bg-white hover:bg-slate-100 text-indigo-900 font-bold px-3 py-2 rounded-lg text-xs transition border border-indigo-300 flex items-center gap-1.5 cursor-pointer" title="Envía un correo de muestra con el diseño oficial y logo de la empresa a los receptores configurados">
                   <span>👁️</span> Enviar Muestra de Correo
+                </button>
+              </div>
+            </div>
+
+            <!-- Trigger 2: Lectora Automática Diaria de Facturas de Proveedores (Día Anterior · 7:00 a. m.) -->
+            <div id="invoice-trigger-settings-card" class="mt-3 p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                    <span>📥</span> Trigger 2: Lectora Automática Diaria de Facturas XML (Día Anterior · 7:00 a. m.)
+                  </h4>
+                  <p class="text-[11px] text-emerald-800 mt-0.5">
+                    Cada día a las <strong>7:00 a. m.</strong> revisa todos los correos con archivos <code>.XML</code> del <strong>día anterior</strong>, valida proveedores autorizados en <code>Maestro_Proveedores</code> y guarda los nuevos comprobantes directamente en <code>Gastos_Facturas</code>.
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <div id="invoice-trigger-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin verificar en Google
+                  </div>
+                  <button type="button" onclick="refreshTriggerStatusFromGas(false)" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 transition cursor-pointer" title="Consultar estado real de Triggers en Google Apps Script">
+                    🔄 Estado Real
+                  </button>
+                </div>
+              </div>
+              <div id="invoice-trigger-lastrun" class="text-[11px] text-emerald-900 bg-white/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 hidden"></div>
+
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="activateInvoiceTriggerInGas()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3.5 py-2 rounded-lg text-xs transition shadow flex items-center gap-1.5 cursor-pointer">
+                  <span>⚡</span> Activar Trigger Facturas (7:00 a. m.)
+                </button>
+                <button type="button" onclick="deactivateInvoiceTriggerInGas()" class="bg-white hover:bg-rose-50 text-rose-800 font-bold px-3 py-2 rounded-lg text-xs transition border border-rose-200 flex items-center gap-1.5 cursor-pointer" title="Elimina el activador diario de lectura de facturas en Google Apps Script">
+                  <span>⏹️</span> Desactivar Trigger
+                </button>
+                <button type="button" onclick="runDailyInvoiceSyncNow()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-2 rounded-lg text-xs transition shadow flex items-center gap-1.5 cursor-pointer" title="Ejecuta ahora mismo la descarga automática de facturas XML correspondientes al día de ayer">
+                  <span>📥</span> Descargar Facturas de Ayer Ahora
                 </button>
               </div>
             </div>
@@ -6152,8 +6214,24 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       const cleanEmpCed = emp.cedula ? String(emp.cedula).replace(/\D/g, "") : "";
       const cleanEmpNom = emp.nombre ? emp.nombre.trim().toUpperCase() : "";
+      const empClean = cleanNomHelper(emp.nombre);
+      const normPeriod = String(period || "").toLowerCase().replace(/\s+/g, " ").trim();
 
-      const qKey = QUINCENA_MAP[period];
+      const parseSalVal = (v) => {
+        if (v === null || v === undefined || v === "") return NaN;
+        if (typeof v === "number") return v;
+        let str = String(v).replace(/[₡$¢\s]/g, "").trim();
+        if (/^\-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(str)) {
+          str = str.replace(/\./g, "").replace(",", ".");
+        } else if (/^\-?\d+(,\d{1,2})$/.test(str)) {
+          str = str.replace(",", ".");
+        } else {
+          str = str.replace(/,/g, "");
+        }
+        return Number(str);
+      };
+
+      const qKey = QUINCENA_MAP[period] || Object.entries(QUINCENA_MAP).find(([k]) => k.toLowerCase().replace(/\s+/g, " ").trim() === normPeriod)?.[1];
       if (qKey) {
         const salData = getControlSalariosData();
         const salRow = salData.find(s => {
@@ -6162,12 +6240,14 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           const sNom = s.nombre ? s.nombre.trim().toUpperCase() : "";
           if (sNom === cleanEmpNom || (emp.alias && sNom === emp.alias.trim().toUpperCase())) return true;
           const sClean = cleanNomHelper(s.nombre);
-          const empClean = cleanNomHelper(emp.nombre);
-          if (sClean && empClean && (empClean.startsWith(sClean + " ") || sClean.startsWith(empClean + " "))) return true;
+          if (sClean && empClean && (sClean === empClean || empClean.startsWith(sClean + " ") || sClean.startsWith(empClean + " "))) return true;
           return false;
         });
-        if (salRow && salRow[qKey] !== null && salRow[qKey] !== undefined && salRow[qKey] !== "" && !isNaN(salRow[qKey]) && Number(salRow[qKey]) > 0) {
-          return true;
+        if (salRow) {
+          const parsedVal = parseSalVal(salRow[qKey]);
+          if (!isNaN(parsedVal) && parsedVal > 0) {
+            return true;
+          }
         }
       }
 
@@ -6175,8 +6255,12 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       return history.some(h => {
         const hCed = h.cedula ? String(h.cedula).replace(/\D/g, "") : "";
         const hNom = h.nombre ? h.nombre.trim().toUpperCase() : "";
-        const matchEmp = (cleanEmpCed && hCed && cleanEmpCed === hCed) || (hNom && cleanEmpNom && hNom === cleanEmpNom);
-        return matchEmp && h.periodo === period;
+        const hClean = cleanNomHelper(h.nombre);
+        const matchEmp = (cleanEmpCed && hCed && cleanEmpCed === hCed) ||
+          (hNom && cleanEmpNom && hNom === cleanEmpNom) ||
+          (hClean && empClean && hClean === empClean);
+        const hPer = String(h.periodo || "").toLowerCase().replace(/\s+/g, " ").trim();
+        return matchEmp && hPer === normPeriod;
       });
     }
 
@@ -6414,7 +6498,15 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
     function getQuincenaCompletionStatus(period) {
       const targetPeriod = period || currentPeriod;
       const activeEmployees = (typeof employees !== "undefined" && Array.isArray(employees))
-        ? employees.filter(e => e.estado !== "inactivo")
+        ? employees.filter(e => {
+            if (e.estado === "inactivo") return false;
+            // Excluir colaboradores que aún no habían ingresado en esa quincena histórica (0 días laborados)
+            if (e.fechaIngreso && typeof getEmployeeQuincenaDays === "function") {
+              const qDays = getEmployeeQuincenaDays(e, targetPeriod);
+              if (qDays && qDays.diasTrabajados === 0) return false;
+            }
+            return true;
+          })
         : [];
       const total = activeEmployees.length;
 
@@ -6871,7 +6963,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
     }
 
     // Cambio dinámico de período de quincena
-    function changePeriod(newPeriod) {
+    function changePeriod(newPeriod, options = {}) {
       currentPeriod = newPeriod;
       localStorage.setItem("hc_current_period", newPeriod);
 
@@ -6890,7 +6982,12 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       renderExtrasModule();
       if (typeof updateExtraPreview === "function") updateExtraPreview();
       renderAccountingModule();
-      showToast(`Período actualizado: ${newPeriod}`);
+      if (!options.silentToast) {
+        showToast(`Período actualizado: ${newPeriod}`);
+      }
+      if (!options.silentSync && typeof sheetsApiUrl !== "undefined" && sheetsApiUrl && employees && employees.length > 0) {
+        syncAllToSheets();
+      }
     }
 
     // Interceptor controlado para selección de quincena en el desplegable
@@ -8896,7 +8993,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         });
       }
       if (typeof checkAuthSessionOnInit === "function") checkAuthSessionOnInit();
-      cleanupPrematurePayrollHistory();
+      // Nota: cleanupPrematurePayrollHistory() fue una depuración puntual de nov-2026;
+      // no se ejecuta automáticamente al cargar para no borrar salarios reales de II Quincena Noviembre 2026.
       repairNewHirePayrollRecords();
       renderPeriodSelector();
       renderHolidayAlert();
@@ -9659,7 +9757,10 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       // Historial oficial de cierres de nómina reales registrados y comprobantes activos (Planilla_Cierres)
       const rawPayrollHist = getPayrollHistoryData();
       const activeEmps = (employees || []).filter(e => e.estado !== "inactivo");
-      const currentPeriodVouchers = activeEmps.map(emp => buildVoucherPayrollRecord(emp, currentPeriod)).filter(Boolean);
+      const currentPeriodVouchers = activeEmps
+        .filter(emp => isSalaryGeneratedForPeriod(emp.id, currentPeriod))
+        .map(emp => buildVoucherPayrollRecord(emp, currentPeriod))
+        .filter(Boolean);
 
       const cleanKey = (p) => {
         const c = String(p.cedula || "").replace(/\D/g, "");
@@ -9737,7 +9838,9 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         extraHours: extraHours,
         gastos: (typeof gastosList !== "undefined" && Array.isArray(gastosList)) ? gastosList : [],
         catalogoProveedores: (typeof getCatalogoProveedores === "function") ? getCatalogoProveedores() : [],
-        reminderConfig: (typeof getAdminReminderConfig === "function") ? getAdminReminderConfig() : null
+        reminderConfig: (typeof getAdminReminderConfig === "function") ? getAdminReminderConfig() : null,
+        currentPeriod: currentPeriod,
+        highestActivePeriod: getHighestActivePeriod()
       };
 
       try {
@@ -9772,6 +9875,57 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       } else {
         loadFromSheets(false);
       }
+    }
+
+    // Sincroniza el período quincenal activo desde los datos descargados de Google Sheets
+    // (garantiza que otra computadora no se quede atascada en quincenas pasadas como Octubre)
+    function syncActivePeriodFromCloudData(cloudPeriod, cloudHighestPeriod) {
+      const localIdx = ALL_QUINCENAS.indexOf(currentPeriod);
+      const cloudIdx = cloudPeriod ? ALL_QUINCENAS.indexOf(String(cloudPeriod).trim()) : -1;
+      const cloudHighIdx = cloudHighestPeriod ? ALL_QUINCENAS.indexOf(String(cloudHighestPeriod).trim()) : -1;
+
+      // Inferir la quincena más avanzada con salarios ya generados en la base de datos descargada
+      // (funciona incluso antes de reimplementar el Apps Script en Google Sheets)
+      let inferredIdx = -1;
+      const activeEmps = (employees || []).filter(e => e.estado !== "inactivo");
+      if (activeEmps.length > 0) {
+        for (let i = ALL_QUINCENAS.length - 1; i >= 0; i--) {
+          const per = ALL_QUINCENAS[i];
+          const hasAnyGenerated = activeEmps.some(emp => isSalaryGeneratedForPeriod(emp.id, per));
+          if (hasAnyGenerated) {
+            const st = getQuincenaCompletionStatus(per);
+            if (st.isComplete && i < ALL_QUINCENAS.length - 1) {
+              inferredIdx = i + 1;
+            } else {
+              inferredIdx = i;
+            }
+            break;
+          }
+        }
+      }
+
+      let targetIdx = localIdx;
+      const hadLocalPeriod = !!localStorage.getItem("hc_current_period");
+
+      if (cloudIdx !== -1 && (!hadLocalPeriod || cloudIdx >= targetIdx)) {
+        targetIdx = cloudIdx;
+      }
+      if (inferredIdx !== -1 && inferredIdx > targetIdx) {
+        targetIdx = inferredIdx;
+      }
+
+      if (targetIdx !== -1 && targetIdx < ALL_QUINCENAS.length) {
+        currentPeriod = ALL_QUINCENAS[targetIdx];
+        localStorage.setItem("hc_current_period", currentPeriod);
+      }
+
+      const prevHighIdx = ALL_QUINCENAS.indexOf(localStorage.getItem("hc_highest_active_period") || "");
+      const maxHighIdx = Math.max(prevHighIdx, targetIdx, cloudHighIdx, inferredIdx);
+      if (maxHighIdx >= 0 && maxHighIdx < ALL_QUINCENAS.length) {
+        localStorage.setItem("hc_highest_active_period", ALL_QUINCENAS[maxHighIdx]);
+      }
+
+      return currentPeriod;
     }
 
     async function loadFromSheets(isSilent = false, isAutoOnLoad = false) {
@@ -9939,7 +10093,20 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             saveCatalogoProveedores(json.data.catalogoProveedores);
           }
 
-          // 10. Configuración de Recordatorios Administrativos
+          // 10. Configuración de Recordatorios Administrativos y Estado Real de Triggers
+          if (json.data.triggersStatus && typeof saveGasTriggersStatusObj === "function") {
+            saveGasTriggersStatusObj({
+              ...json.data.triggersStatus,
+              legacyScript: false
+            });
+          } else if (typeof saveGasTriggersStatusObj === "function") {
+            const curTrigSt = getGasTriggersStatus();
+            saveGasTriggersStatusObj({
+              ...curTrigSt,
+              verified: false,
+              legacyScript: true
+            });
+          }
           if (json.data.reminderConfig && typeof saveAdminReminderConfigObj === "function") {
             const curCfg = getAdminReminderConfig();
             const mergedCfg = {
@@ -9947,11 +10114,21 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
               ...json.data.reminderConfig,
               adminEmails: json.data.reminderConfig.adminEmails || curCfg.adminEmails || ""
             };
+            if (json.data.triggersStatus && json.data.triggersStatus.verified) {
+              mergedCfg.triggerInstalled = !!json.data.triggersStatus.reminderTriggerActive;
+            }
             saveAdminReminderConfigObj(mergedCfg);
-            if (typeof renderAdminReminderSettingsInputs === "function") renderAdminReminderSettingsInputs();
           }
+          if (typeof renderAdminReminderSettingsInputs === "function") renderAdminReminderSettingsInputs();
+
+          // 10.5 Sincronizar período quincenal activo con la nube (evita quedarse atascado en quincenas pasadas en otra PC)
+          syncActivePeriodFromCloudData(json.data.currentPeriod, json.data.highestActivePeriod);
+          recalcEmployeeExtraHours(currentPeriod);
 
           saveData();
+          renderPeriodSelector();
+          updateQuincenaControlHeader();
+          renderHolidayAlert();
           renderEmployeesTable();
           renderPayrollTable();
           renderExtrasModule();
@@ -11171,6 +11348,55 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }
     }
 
+    function updateGastosProviderFilter() {
+      const sel = document.getElementById("filter-gastos-proveedor");
+      if (!sel) return;
+      const currentVal = sel.value || "";
+      const provMap = new Map();
+      if (Array.isArray(gastosList)) {
+        gastosList.forEach(g => {
+          const rawName = String((g && g.emisorNombre) || "").trim();
+          const normKey = normalizeText(rawName);
+          if (normKey && !provMap.has(normKey)) {
+            provMap.set(normKey, rawName);
+          }
+        });
+      }
+      const sortedEntries = Array.from(provMap.entries()).sort((a, b) =>
+        a[1].localeCompare(b[1], "es", { sensitivity: "base" })
+      );
+
+      const optionsList = sel.options ? Array.from(sel.options) : (sel.children || []);
+      const existingValues = optionsList.map(o => o.value).filter(Boolean);
+      const newValues = sortedEntries.map(e => e[0]);
+      const isSame = existingValues.length === newValues.length && existingValues.every((val, idx) => val === newValues[idx]);
+
+      if (!isSame || optionsList.length <= 1) {
+        let html = '<option value="">Todos los Proveedores</option>';
+        sortedEntries.forEach(([key, label]) => {
+          html += `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`;
+        });
+        sel.innerHTML = html;
+        if (currentVal && provMap.has(currentVal)) {
+          sel.value = currentVal;
+        } else {
+          sel.value = "";
+        }
+      }
+    }
+
+    function clearGastosFilters() {
+      const inpSearch = document.getElementById("filter-gastos-search");
+      const selMes = document.getElementById("filter-gastos-mes");
+      const selProv = document.getElementById("filter-gastos-proveedor");
+      const selEstado = document.getElementById("filter-gastos-estado");
+      if (inpSearch) inpSearch.value = "";
+      if (selMes) selMes.value = "";
+      if (selProv) selProv.value = "";
+      if (selEstado) selEstado.value = "";
+      renderGastosTable();
+    }
+
     function renderGastosTable() {
       const tbody = document.getElementById("gastos-table-body");
       if (!tbody) return;
@@ -11178,12 +11404,42 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       if (typeof updateGastosMonthFilter === "function") {
         updateGastosMonthFilter();
       }
+      updateGastosProviderFilter();
 
       const qSearch = document.getElementById("filter-gastos-search") ? document.getElementById("filter-gastos-search").value.trim().toLowerCase() : "";
-      const qMes = document.getElementById("filter-gastos-mes") ? document.getElementById("filter-gastos-mes").value : "";
-      const qEstado = document.getElementById("filter-gastos-estado") ? document.getElementById("filter-gastos-estado").value : "";
+      const selMesEl = document.getElementById("filter-gastos-mes");
+      const qMes = selMesEl ? selMesEl.value : "";
+      const selProvEl = document.getElementById("filter-gastos-proveedor");
+      const qProv = selProvEl ? selProvEl.value : "";
+      const selEstadoEl = document.getElementById("filter-gastos-estado");
+      const qEstado = selEstadoEl ? selEstadoEl.value : "";
 
-      // Cálculo de Métricas Globales
+      // Filtrado primero para que tanto la tabla como las 4 tarjetas KPI reflejen exactamente los filtros activos
+      const filtered = gastosList.filter(g => {
+        if (qMes) {
+          const gastoYm = extractGastoYearMonth(g);
+          if (gastoYm !== qMes) return false;
+        }
+        if (qProv) {
+          if (normalizeText(g.emisorNombre || "") !== qProv) return false;
+        }
+        if (qEstado === "pendiente" && (g.isNotaCredito || g.estadoPago === "pagada")) return false;
+        if (qEstado === "pagada" && (g.isNotaCredito || g.estadoPago !== "pagada")) return false;
+        if (qEstado === "nc" && !g.isNotaCredito) return false;
+        
+        if (qSearch) {
+          const matchProv = (g.emisorNombre || "").toLowerCase().includes(qSearch);
+          const matchCed = (g.emisorCedula || "").toLowerCase().includes(qSearch);
+          const matchCons = (g.consecutivo || "").toLowerCase().includes(qSearch);
+          const matchClave = (g.clave || "").toLowerCase().includes(qSearch);
+          const matchBanco = (g.bancoPago || "").toLowerCase().includes(qSearch);
+          const matchComp = (g.comprobantePago || "").toLowerCase().includes(qSearch);
+          if (!matchProv && !matchCed && !matchCons && !matchClave && !matchBanco && !matchComp) return false;
+        }
+        return true;
+      });
+
+      // Cálculo de Métricas Dinámicas según filtros aplicados
       let totalCRC = 0;
       let totalIvaCRC = 0;
       let totalPendienteCRC = 0;
@@ -11191,7 +11447,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       let countPendientes = 0;
       let countPagadas = 0;
 
-      gastosList.forEach(g => {
+      filtered.forEach(g => {
         totalCRC += (g.totalCRC || 0);
         totalIvaCRC += (g.ivaCRC || 0);
 
@@ -11211,7 +11467,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         }
       });
 
-      // Actualizar Métricas Superiores
+      // Actualizar Métricas Superiores (dinámicas)
       const statTotal = document.getElementById("stat-gastos-total");
       const statIva = document.getElementById("stat-gastos-iva");
       const statCount = document.getElementById("stat-gastos-count");
@@ -11222,33 +11478,46 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
 
       if (statTotal) statTotal.textContent = formatCRC(totalCRC);
       if (statIva) statIva.textContent = formatCRC(totalIvaCRC);
-      if (statCount) statCount.textContent = gastosList.length;
+      if (statCount) statCount.textContent = filtered.length;
       if (statPendiente) statPendiente.textContent = formatCRC(totalPendienteCRC);
       if (statPendienteCount) statPendienteCount.textContent = `${countPendientes} factura(s) por pagar`;
       if (statPagado) statPagado.textContent = formatCRC(totalPagadoCRC);
       if (statPagadoCount) statPagadoCount.textContent = `${countPagadas} factura(s) canceladas`;
 
-      // Filtrado
-      const filtered = gastosList.filter(g => {
-        if (qMes) {
-          const gastoYm = extractGastoYearMonth(g);
-          if (gastoYm !== qMes) return false;
+      // Indicador visual de filtros activos en las tarjetas KPI
+      const hasAnyFilter = !!(qMes || qProv || qEstado || qSearch);
+      const scopeBar = document.getElementById("gastos-kpi-scope-bar");
+      const scopeText = document.getElementById("gastos-kpi-scope-text");
+      const btnClearFilters = document.getElementById("btn-clear-gastos-filters");
+      if (btnClearFilters) {
+        if (hasAnyFilter) {
+          btnClearFilters.classList.remove("hidden");
+        } else {
+          btnClearFilters.classList.add("hidden");
         }
-        if (qEstado === "pendiente" && (g.isNotaCredito || g.estadoPago === "pagada")) return false;
-        if (qEstado === "pagada" && (g.isNotaCredito || g.estadoPago !== "pagada")) return false;
-        if (qEstado === "nc" && !g.isNotaCredito) return false;
-        
-        if (qSearch) {
-          const matchProv = (g.emisorNombre || "").toLowerCase().includes(qSearch);
-          const matchCed = (g.emisorCedula || "").toLowerCase().includes(qSearch);
-          const matchCons = (g.consecutivo || "").toLowerCase().includes(qSearch);
-          const matchClave = (g.clave || "").toLowerCase().includes(qSearch);
-          const matchBanco = (g.bancoPago || "").toLowerCase().includes(qSearch);
-          const matchComp = (g.comprobantePago || "").toLowerCase().includes(qSearch);
-          if (!matchProv && !matchCed && !matchCons && !matchClave && !matchBanco && !matchComp) return false;
+      }
+      if (scopeBar && scopeText) {
+        if (hasAnyFilter) {
+          const activeLabels = [];
+          if (qMes) {
+            const mesOpt = selMesEl && selMesEl.options ? Array.from(selMesEl.options).find(o => o.value === qMes) : null;
+            activeLabels.push(`Mes: ${mesOpt ? mesOpt.textContent : qMes}`);
+          }
+          if (qProv) {
+            const provOpt = selProvEl && selProvEl.options ? Array.from(selProvEl.options).find(o => o.value === qProv) : null;
+            activeLabels.push(`Proveedor: ${provOpt ? provOpt.textContent : qProv}`);
+          }
+          if (qEstado) {
+            const estMap = { pendiente: "No Pagadas", pagada: "Pagadas", nc: "Notas de Crédito" };
+            activeLabels.push(`Estado: ${estMap[qEstado] || qEstado}`);
+          }
+          if (qSearch) activeLabels.push(`Búsqueda: "${qSearch}"`);
+          scopeText.textContent = `🔍 Totales calculados según filtro activo (${activeLabels.join(" · ")}) — ${filtered.length} de ${gastosList.length} registro(s)`;
+          scopeBar.classList.remove("hidden");
+        } else {
+          scopeBar.classList.add("hidden");
         }
-        return true;
-      });
+      }
 
       const countEl = document.getElementById("gastos-filtered-count");
       if (countEl) countEl.textContent = filtered.length;
@@ -12968,31 +13237,165 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       return items;
     }
 
+    function getGasTriggersStatus() {
+      const defaults = {
+        verified: false,
+        legacyScript: false,
+        reminderTriggerActive: false,
+        invoiceTriggerActive: false,
+        totalProjectTriggers: 0,
+        checkedAt: "",
+        lastReminderRunAt: "",
+        lastInvoiceSyncAt: "",
+        lastInvoiceTargetDate: "",
+        lastInvoiceSyncSummary: "",
+        error: ""
+      };
+      try {
+        const raw = localStorage.getItem("hc_gas_triggers_status");
+        if (!raw) return defaults;
+        return { ...defaults, ...JSON.parse(raw) };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveGasTriggersStatusObj(st) {
+      localStorage.setItem("hc_gas_triggers_status", JSON.stringify(st || {}));
+    }
+
+    function renderAllTriggerStatusBadges() {
+      const cfg = getAdminReminderConfig();
+      const st = getGasTriggersStatus();
+      const badgeRem = document.getElementById("reminder-trigger-status-badge");
+      const lastRemEl = document.getElementById("reminder-trigger-lastrun");
+      const badgeInv = document.getElementById("invoice-trigger-status-badge");
+      const lastInvEl = document.getElementById("invoice-trigger-lastrun");
+
+      if (badgeRem) {
+        if (st.legacyScript) {
+          badgeRem.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1.5";
+          badgeRem.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Script sin inspección real (reimplementar)`;
+        } else if (st.verified) {
+          if (st.reminderTriggerActive) {
+            badgeRem.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5";
+            badgeRem.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Activo en Google (7:00 a. m. · Verificado)`;
+          } else {
+            badgeRem.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5";
+            badgeRem.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> No instalado en Google (Real)`;
+          }
+        } else {
+          badgeRem.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5";
+          badgeRem.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin consultar a Google`;
+        }
+      }
+
+      if (lastRemEl) {
+        const parts = [];
+        if (st.checkedAt) parts.push(`Última consulta real: ${st.checkedAt}`);
+        if (st.lastReminderRunAt || cfg.lastRunAt) parts.push(`Último envío: ${st.lastReminderRunAt || cfg.lastRunAt}`);
+        if (parts.length > 0) {
+          lastRemEl.textContent = parts.join(" · ");
+          lastRemEl.classList.remove("hidden");
+        } else {
+          lastRemEl.classList.add("hidden");
+        }
+      }
+
+      if (badgeInv) {
+        if (st.legacyScript) {
+          badgeInv.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1.5";
+          badgeInv.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Script versión anterior (reimplementar)`;
+        } else if (st.verified) {
+          if (st.invoiceTriggerActive) {
+            badgeInv.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5";
+            badgeInv.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Activo en Google (7:00 a. m. · Verificado)`;
+          } else {
+            badgeInv.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5";
+            badgeInv.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> No instalado en Google (Real)`;
+          }
+        } else {
+          badgeInv.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5";
+          badgeInv.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin consultar a Google`;
+        }
+      }
+
+      if (lastInvEl) {
+        if (st.lastInvoiceSyncAt || st.lastInvoiceSyncSummary) {
+          lastInvEl.innerHTML = `<strong>Última descarga automática:</strong> ${escapeHtml(st.lastInvoiceSyncAt || "-")} · ${escapeHtml(st.lastInvoiceSyncSummary || "Completado")}`;
+          lastInvEl.classList.remove("hidden");
+        } else if (st.verified) {
+          lastInvEl.innerHTML = `Aún no registra descargas automáticas de día anterior.${st.checkedAt ? ` (Consultado: ${escapeHtml(st.checkedAt)})` : ""}`;
+          lastInvEl.classList.remove("hidden");
+        } else {
+          lastInvEl.classList.add("hidden");
+        }
+      }
+    }
+
     function renderAdminReminderSettingsInputs() {
       const cfg = getAdminReminderConfig();
       const emailsEl = document.getElementById("reminder-admin-emails-input");
       const vacDaysEl = document.getElementById("reminder-vac-days-input");
       const permSecondEl = document.getElementById("reminder-perm-second-days-input");
       const enabledEl = document.getElementById("reminder-enabled-checkbox");
-      const badgeEl = document.getElementById("reminder-trigger-status-badge");
 
       if (emailsEl) emailsEl.value = cfg.adminEmails || "";
       if (vacDaysEl) vacDaysEl.value = cfg.daysBefore || 7;
       if (permSecondEl) permSecondEl.value = (cfg.permSecondDaysBefore !== undefined) ? cfg.permSecondDaysBefore : 3;
       if (enabledEl) enabledEl.checked = cfg.enabled !== false;
 
-      if (badgeEl) {
-        if (cfg.triggerInstalled && cfg.enabled) {
-          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5";
-          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Trigger Diario Activo (7:00 a. m.)`;
-        } else if (parseAdminEmailList(cfg.adminEmails).length > 0) {
-          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5";
-          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Guardado (Falta activar Trigger)`;
-        } else {
-          badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5";
-          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Sin correos configurados`;
-        }
+      renderAllTriggerStatusBadges();
+    }
+
+    async function refreshTriggerStatusFromGas(isSilent = false) {
+      if (!sheetsApiUrl) {
+        if (!isSilent) await uiAlert("Configure primero la URL del Script Principal de RRHH arriba.", { tone: "warning" });
+        return null;
       }
+      if (!isSilent) showToast("Consultando estado real de Triggers en Google Apps Script...");
+      try {
+        let url = sheetsApiUrl.split("?")[0] + "?action=getTriggerStatus";
+        try {
+          const rawSession = sessionStorage.getItem("hc_auth_user") || localStorage.getItem("hc_auth_user");
+          if (rawSession) {
+            const uObj = JSON.parse(rawSession);
+            if (uObj && (uObj.token || uObj.authToken)) {
+              url += "&authToken=" + encodeURIComponent(uObj.token || uObj.authToken);
+            }
+          }
+        } catch (sErr) {}
+        const resp = await fetch(url);
+        const json = await resp.json();
+        if (json && json.status === "success" && json.triggersStatus) {
+          saveGasTriggersStatusObj({ ...json.triggersStatus, legacyScript: false });
+          if (json.reminderConfig) {
+            const cur = getAdminReminderConfig();
+            saveAdminReminderConfigObj({
+              ...cur,
+              ...json.reminderConfig,
+              adminEmails: json.reminderConfig.adminEmails || cur.adminEmails || "",
+              triggerInstalled: json.triggersStatus.verified ? !!json.triggersStatus.reminderTriggerActive : cur.triggerInstalled
+            });
+          }
+          renderAdminReminderSettingsInputs();
+          renderAdminRemindersBox();
+          if (!isSilent) {
+            const st = json.triggersStatus;
+            showToast(st.verified
+              ? `Estado real: Recordatorios ${st.reminderTriggerActive ? 'ACTIVO' : 'Inactivo'} · Facturas ${st.invoiceTriggerActive ? 'ACTIVO' : 'Inactivo'}`
+              : (json.message || "Consulta completada."));
+          }
+          return json.triggersStatus;
+        } else {
+          saveGasTriggersStatusObj({ ...getGasTriggersStatus(), verified: false, legacyScript: true });
+          renderAllTriggerStatusBadges();
+          if (!isSilent) showToast("⚠️ El Script conectado aún no soporta inspección real de triggers. Reimplemente una Nueva versión.", "warning");
+        }
+      } catch (err) {
+        if (!isSilent) await uiAlert("No se pudo consultar el estado real de triggers en Google Apps Script.", { tone: "danger" });
+      }
+      return null;
     }
 
     function openAdminReminderSettings() {
@@ -13045,12 +13448,15 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             reminderConfig: newCfg,
             installTrigger: enabled
           });
+          if (resp && resp.triggersStatus) {
+            saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+          }
           if (resp && resp.triggerInstalled !== undefined) {
             newCfg.triggerInstalled = !!resp.triggerInstalled;
             saveAdminReminderConfigObj(newCfg);
-            renderAdminReminderSettingsInputs();
-            renderAdminRemindersBox();
           }
+          renderAdminReminderSettingsInputs();
+          renderAdminRemindersBox();
           showToast(`✅ Configuración de avisos guardada (${daysBefore} d. / Permisos ${permSecondDaysBefore} d.).`);
         } catch (err) {
           showToast("Configuración guardada localmente. Sincronice con Google Sheets al tener conexión.");
@@ -13076,18 +13482,109 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           action: "setupReminderTrigger",
           reminderConfig: cfg
         });
+        if (resp && resp.triggersStatus) {
+          saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+        }
         if (resp && resp.status === "success") {
-          cfg.triggerInstalled = true;
+          cfg.triggerInstalled = resp.triggersStatus ? !!resp.triggersStatus.reminderTriggerActive : true;
           cfg.enabled = true;
           saveAdminReminderConfigObj(cfg);
           renderAdminReminderSettingsInputs();
           renderAdminRemindersBox();
-          showToast("✅ ¡Trigger diario (7:00 a. m.) activado en Google Apps Script!");
+          showToast("✅ ¡Trigger diario de recordatorios (7:00 a. m.) activado en Google Apps Script!");
         } else {
+          renderAllTriggerStatusBadges();
           await uiAlert((resp && resp.message) || "No se pudo confirmar la activación del trigger. Verifique la implementación del Script Principal.", { tone: "warning" });
         }
       } catch (err) {
         await uiAlert("Error al conectar con Google Apps Script para activar el trigger.", { tone: "danger" });
+      }
+    }
+
+    async function deactivateReminderTriggerInGas() {
+      if (!sheetsApiUrl) {
+        await uiAlert("Configure primero la URL del Script Principal de RRHH.", { tone: "warning" });
+        return;
+      }
+      showToast("Desactivando trigger de recordatorios en Google Apps Script...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, { action: "removeReminderTrigger" });
+        if (resp && resp.triggersStatus) {
+          saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+        }
+        const cfg = getAdminReminderConfig();
+        cfg.triggerInstalled = false;
+        saveAdminReminderConfigObj(cfg);
+        renderAdminReminderSettingsInputs();
+        renderAdminRemindersBox();
+        showToast("Trigger de recordatorios desactivado en Google Apps Script.", "info");
+      } catch (err) {
+        await uiAlert("Error al desactivar el trigger de recordatorios.", { tone: "danger" });
+      }
+    }
+
+    async function activateInvoiceTriggerInGas() {
+      if (!sheetsApiUrl) {
+        await uiAlert("Primero configure la URL del Script Principal de RRHH arriba.", { tone: "warning" });
+        return;
+      }
+      showToast("Activando Trigger diario de Lectora de Facturas (7:00 a. m.)...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, { action: "setupInvoiceTrigger" });
+        if (resp && resp.triggersStatus) {
+          saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+        }
+        renderAllTriggerStatusBadges();
+        if (resp && resp.status === "success") {
+          showToast("✅ ¡Trigger diario de Facturas (7:00 a. m.) activado y verificado en Google!");
+        } else {
+          await uiAlert((resp && resp.message) || "No se pudo activar el trigger de facturas. Verifique que el Script Principal esté reimplementado.", { tone: "warning" });
+        }
+      } catch (err) {
+        await uiAlert("Error al conectar con Google Apps Script para activar el trigger de facturas.", { tone: "danger" });
+      }
+    }
+
+    async function deactivateInvoiceTriggerInGas() {
+      if (!sheetsApiUrl) {
+        await uiAlert("Configure primero la URL del Script Principal de RRHH.", { tone: "warning" });
+        return;
+      }
+      showToast("Desactivando trigger de Lectora de Facturas en Google Apps Script...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, { action: "removeInvoiceTrigger" });
+        if (resp && resp.triggersStatus) {
+          saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+        }
+        renderAllTriggerStatusBadges();
+        showToast("Trigger diario de facturas desactivado en Google Apps Script.", "info");
+      } catch (err) {
+        await uiAlert("Error al desactivar el trigger de facturas.", { tone: "danger" });
+      }
+    }
+
+    async function runDailyInvoiceSyncNow() {
+      if (!sheetsApiUrl) {
+        await uiAlert("Configure primero la URL del Script Principal de RRHH en ⚙️ Configuración.", { tone: "warning" });
+        return;
+      }
+      showToast("Descargando automáticamente facturas XML del día anterior hacia Google Sheets...");
+      try {
+        const resp = await postToAppsScript(sheetsApiUrl, { action: "runDailyInvoiceSync" });
+        if (resp && resp.triggersStatus) {
+          saveGasTriggersStatusObj({ ...resp.triggersStatus, legacyScript: false });
+        }
+        renderAllTriggerStatusBadges();
+        if (resp && resp.status === "success") {
+          if (Number(resp.importedCount || 0) > 0) {
+            await loadFromSheets(true, false);
+          }
+          await uiAlert(resp.message || "Descarga diaria ejecutada correctamente.", { tone: "success", title: "Lectora Diaria de Facturas" });
+        } else {
+          await uiAlert((resp && resp.message) || "No se pudo completar la descarga automática de facturas.", { tone: "warning" });
+        }
+      } catch (err) {
+        await uiAlert("Error de conexión al ejecutar la descarga automática de facturas.", { tone: "danger" });
       }
     }
 
