@@ -3751,6 +3751,27 @@
             </table>
           </div>
         </div>
+
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900">🏷️ Maestro de Subcategorías (Exclusiones de Devoluciones)</h4>
+            <p class="text-xs text-slate-500">Desmarca cualquier subcategoría que <strong>NO</strong> deba contarse dentro de las devoluciones. Se sincroniza automáticamente con la hoja <strong>Maestro_Subcategorias_Comisiones</strong> en Google Sheets.</p>
+          </div>
+          <div class="overflow-x-auto max-h-56 overflow-y-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0">
+                <tr>
+                  <th scope="col" class="p-2 w-16 text-center">Código</th>
+                  <th scope="col" class="p-2">Subcategoría</th>
+                  <th scope="col" class="p-2 text-center w-36">Aplica en Devoluciones</th>
+                </tr>
+              </thead>
+              <tbody id="comisiones-config-subcats-tbody" class="divide-y divide-slate-100">
+                <!-- Poblado dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
@@ -10158,6 +10179,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         gastos: (typeof gastosList !== "undefined" && Array.isArray(gastosList)) ? gastosList : [],
         catalogoProveedores: (typeof getCatalogoProveedores === "function") ? getCatalogoProveedores() : [],
         maestroCategoriasComisiones: (typeof getMaestroCategoriasComisionesPayload === "function") ? getMaestroCategoriasComisionesPayload() : [],
+        maestroSubcategoriasComisiones: (typeof getMaestroSubcategoriasComisionesPayload === "function") ? getMaestroSubcategoriasComisionesPayload() : [],
         maestroProductosComisiones: (typeof comisionesProductsDirty !== "undefined" && comisionesProductsDirty && typeof getMaestroProductosComisionesPayload === "function") ? getMaestroProductosComisionesPayload() : undefined,
         reminderConfig: (typeof getAdminReminderConfig === "function") ? getAdminReminderConfig() : null,
         currentPeriod: currentPeriod,
@@ -10436,9 +10458,9 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             saveCatalogoProveedores(json.data.catalogoProveedores);
           }
 
-          // 9.5 Maestros de Categorías y Productos para Comisiones
+          // 9.5 Maestros de Categorías, Subcategorías y Productos para Comisiones
           if (typeof applyCloudComisionesMasters === "function") {
-            applyCloudComisionesMasters(json.data.maestroCategoriasComisiones, json.data.maestroProductosComisiones);
+            applyCloudComisionesMasters(json.data.maestroCategoriasComisiones, json.data.maestroProductosComisiones, json.data.maestroSubcategoriasComisiones);
           }
 
           // 10. Configuración de Recordatorios Administrativos y Estado Real de Triggers
@@ -18004,7 +18026,11 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
     function isDevolucionItemIncluded(d) {
       if (!d) return false;
       if (!devolucionesMotivosSeleccionados[d.motivoKey]) return false;
-      const subKey = d.subcategoriaKey || 'SIN SUBCAT';
+      const subId = String(d.subcategoriaId || (comisionesProductSubcatMap && d.codigoProducto ? (comisionesProductSubcatMap[d.codigoProducto] || '') : '')).trim();
+      if (subId && comisionesSubcatMaster && comisionesSubcatMaster[subId] && comisionesSubcatMaster[subId].aplicaDevolucion === false) {
+        return false;
+      }
+      const subKey = d.subcategoriaKey || getComisionesSubcategoryDisplayName(subId);
       if (devolucionesSubcatsSeleccionadas[subKey] === false) return false;
       return true;
     }
@@ -18102,11 +18128,47 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       '45': '45 - Nutrition Infantil Etp3', '46': '46 - Dog - Treats', '47': '47 - Cat - treats'
     };
 
+    let comisionesSubcatMaster = (() => {
+      const base = {};
+      Object.entries(defaultComisionesSubcategoryNames).forEach(([id, fullNom]) => {
+        const cleanNom = String(fullNom).replace(/^\d+\s*-\s*/, '').trim();
+        base[id] = { id, nombre: cleanNom, aplicaDevolucion: true };
+      });
+      try {
+        const saved = JSON.parse(localStorage.getItem('hc_comisiones_subcat_master'));
+        if (saved && typeof saved === 'object') {
+          Object.entries(saved).forEach(([id, entry]) => {
+            if (entry && typeof entry === 'object') {
+              base[id] = {
+                id: String(id).trim(),
+                nombre: String(entry.nombre || (base[id] ? base[id].nombre : `Subcat ${id}`)).trim(),
+                aplicaDevolucion: entry.aplicaDevolucion !== false
+              };
+            }
+          });
+        }
+      } catch (e) {}
+      return base;
+    })();
+
     function getComisionesSubcategoryDisplayName(subcatId) {
       const idStr = String(subcatId || '').trim();
       if (!idStr) return 'SIN SUBCAT';
+      if (comisionesSubcatMaster && comisionesSubcatMaster[idStr]) {
+        return `${idStr} - ${comisionesSubcatMaster[idStr].nombre}`;
+      }
       if (defaultComisionesSubcategoryNames[idStr]) return defaultComisionesSubcategoryNames[idStr];
       return `Subcat ${idStr}`;
+    }
+
+    function getMaestroSubcategoriasComisionesPayload() {
+      return Object.values(comisionesSubcatMaster || {})
+        .sort((a, b) => (parseInt(a.id, 10) || 999) - (parseInt(b.id, 10) || 999))
+        .map(sc => ({
+          id: String(sc.id || '').trim(),
+          nombre: String(sc.nombre || '').trim(),
+          aplicaDevolucion: sc.aplicaDevolucion !== false
+        }));
     }
 
     function getComisionesCategoryDisplayName(catId) {
@@ -18400,7 +18462,21 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       }));
     }
 
-    function applyCloudComisionesMasters(cloudCats, cloudProds) {
+    function applyCloudComisionesMasters(cloudCats, cloudProds, cloudSubcats) {
+      if (Array.isArray(cloudSubcats) && cloudSubcats.length > 0) {
+        cloudSubcats.forEach(sc => {
+          const id = String(sc.id || '').trim();
+          if (!id) return;
+          const cleanNom = String(sc.nombre || (comisionesSubcatMaster[id] ? comisionesSubcatMaster[id].nombre : `Subcat ${id}`)).replace(/^\d+\s*-\s*/, '').trim();
+          comisionesSubcatMaster[id] = {
+            id,
+            nombre: cleanNom,
+            aplicaDevolucion: sc.aplicaDevolucion !== false
+          };
+        });
+        localStorage.setItem('hc_comisiones_subcat_master', JSON.stringify(comisionesSubcatMaster));
+      }
+
       if (Array.isArray(cloudCats) && cloudCats.length > 0) {
         cloudCats.forEach(c => {
           const id = String(c.id || '').trim();
@@ -19063,6 +19139,27 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         }
       }
 
+      // Poblar tabla de Maestro de Subcategorías (Exclusiones de Devoluciones)
+      const subcatTbody = document.getElementById('comisiones-config-subcats-tbody');
+      if (subcatTbody) {
+        subcatTbody.innerHTML = '';
+        const scList = Object.values(comisionesSubcatMaster || {}).sort((a, b) => (parseInt(a.id, 10) || 999) - (parseInt(b.id, 10) || 999));
+        scList.forEach(sc => {
+          const safeNom = typeof escapeHtml === 'function' ? escapeHtml(sc.nombre) : sc.nombre;
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50';
+          tr.innerHTML = `
+            <td class="p-2 text-center font-mono font-bold text-slate-600">${escapeHtml(String(sc.id))}</td>
+            <td class="p-2 font-medium text-slate-800 font-sans">${safeNom}</td>
+            <td class="p-2 text-center">
+              <input type="checkbox" data-subcat-id="${String(sc.id).replace(/"/g, '&quot;')}" ${sc.aplicaDevolucion !== false ? 'checked' : ''}
+                     class="com-subcat-aplica-input w-4 h-4 text-purple-600 rounded">
+            </td>
+          `;
+          subcatTbody.appendChild(tr);
+        });
+      }
+
       const modal = document.getElementById('modal-comisiones-config');
       if (modal) modal.classList.remove('hidden');
     }
@@ -19108,6 +19205,15 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         }
       });
       localStorage.setItem('hc_comisiones_vendor_dev_pcts', JSON.stringify(vendorDevolucionPcts));
+
+      // Guardar Maestro de Subcategorías (Aplica en Devoluciones SI/NO)
+      document.querySelectorAll('.com-subcat-aplica-input').forEach(inp => {
+        const scId = inp.dataset.subcatId;
+        if (scId && comisionesSubcatMaster[scId]) {
+          comisionesSubcatMaster[scId].aplicaDevolucion = !!inp.checked;
+        }
+      });
+      localStorage.setItem('hc_comisiones_subcat_master', JSON.stringify(comisionesSubcatMaster));
       vendedorDeductions = {};
 
       closeComisionesConfigModal();
@@ -19117,15 +19223,17 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       if (typeof sheetsApiUrl !== 'undefined' && sheetsApiUrl) {
         syncAllToSheets();
       }
-      showToast('Reglas de comisión y % tope de devoluciones guardados.', 'success');
+      showToast('Reglas de comisión, topes y maestro de subcategorías guardados y sincronizados.', 'success');
     }
 
     function resetComisionesDefaultRules() {
       comisionesCategoryRules = JSON.parse(JSON.stringify(defaultComisionesCategoryRules));
       vendorDevolucionPcts = {};
+      Object.values(comisionesSubcatMaster || {}).forEach(sc => { sc.aplicaDevolucion = true; });
       vendedorDeductions = {};
       localStorage.removeItem('dhc_category_rules');
       localStorage.removeItem('hc_comisiones_vendor_dev_pcts');
+      localStorage.removeItem('hc_comisiones_subcat_master');
       openComisionesConfigModal();
       if (comisionesData.length > 0) {
         renderComisionesTable();
