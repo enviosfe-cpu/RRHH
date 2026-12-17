@@ -31,6 +31,10 @@
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" defer></script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
 
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1094,6 +1098,10 @@
 
                 <button type="button" onclick="switchTab('tab-gastos')" id="tab-btn-gastos" class="nav-tab">
           <svg class="ico" data-i="receipt" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 6v12"/></svg> Gestión de Proveedores
+        </button>
+
+        <button type="button" onclick="switchTab('tab-comisiones')" id="tab-btn-comisiones" class="nav-tab">
+          <svg class="ico" data-i="percent" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg> Cálculo de Comisiones
         </button>
 
 <button type="button" onclick="switchTab('tab-sheets')" id="tab-btn-sheets" class="nav-tab">
@@ -2487,6 +2495,141 @@
 
 
 
+    <!-- ==================== TAB: CÁLCULO Y LIQUIDACIÓN DE COMISIONES ==================== -->
+
+    <section id="tab-comisiones" class="tab-content hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <svg class="ico text-purple-700" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+              Liquidación de Comisiones por Vendedor
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Calcula la ejecución exacta y liquida comisiones con deducciones según la estructura A a I (reporte vtacat.xls).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="clearComisionesData()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold rounded-lg border border-rose-200 transition-colors shadow-xs">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              Limpiar Datos
+            </button>
+            <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-sm">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg>
+              <span>1. Cargar Ventas (vtacat)</span>
+              <span id="com-file-ventas-badge" class="hidden text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono"></span>
+              <input type="file" id="file-comisiones" accept=".xls,.xlsx,.csv,.html" class="hidden" onchange="handleFileComisiones(event)">
+            </label>
+            <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-sm">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+              <span>2. Cargar Devoluciones</span>
+              <span id="com-file-dev-badge" class="hidden text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono"></span>
+              <input type="file" id="file-devoluciones" accept=".csv,.xls,.xlsx,.txt" class="hidden" onchange="handleFileDevoluciones(event)">
+            </label>
+          </div>
+        </div>
+
+        <div id="com-devoluciones-panel" class="hidden mt-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-900">↩️ Devoluciones Cargadas</span>
+              <span id="com-dev-summary-badge" class="text-[11px] font-semibold bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-full">0 registros</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label class="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                Monto:
+                <select id="com-dev-amount-mode" onchange="renderComisionesTable()" class="border border-amber-300 rounded-md px-2 py-1 bg-white text-xs font-semibold">
+                  <option value="sin_iva" selected>Valor Total (sin IVA)</option>
+                  <option value="con_iva">Valor Total + IVA</option>
+                </select>
+              </label>
+              <button type="button" onclick="clearDevolucionesData()" class="px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-md text-xs font-semibold">
+                Quitar Devoluciones
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-700">Motivos que restan comisión:</span>
+            <div id="com-dev-motivos-container" class="flex flex-wrap items-center gap-2"></div>
+          </div>
+          <div id="com-dev-totals-bar" class="text-xs text-slate-600 flex flex-wrap items-center gap-4 pt-1 border-t border-amber-200/70"></div>
+        </div>
+      </div>
+
+      <div id="comisiones-dashboard" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold uppercase text-slate-500 tracking-wider">Ventas Totales</span>
+            <div id="com-kpi-ventas" class="text-2xl font-bold text-slate-900 mt-1 font-mono">₡0</div>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold uppercase text-blue-600 tracking-wider">Presupuesto Global</span>
+            <div id="com-kpi-presupuesto" class="text-2xl font-bold text-blue-700 mt-1 font-mono">₡0</div>
+            <span id="com-kpi-ejecucion" class="text-xs font-semibold text-blue-600 mt-1 block">Ejecución: 0%</span>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold uppercase text-emerald-600 tracking-wider">Comisión Bruta (Col G)</span>
+            <div id="com-kpi-comision-bruta" class="text-2xl font-bold text-emerald-700 mt-1 font-mono">₡0</div>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold uppercase text-purple-700 tracking-wider">Comisión Neta (Col I)</span>
+            <div id="com-kpi-comision-neta" class="text-2xl font-bold text-purple-800 mt-1 font-mono">₡0</div>
+            <span id="com-kpi-deducciones" class="text-xs text-rose-500 mt-1 block font-medium">Deducciones: ₡0</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="com-vendedor-filter" onchange="renderComisionesTable()" class="text-xs sm:text-sm rounded-lg border border-slate-300 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white font-medium">
+              <option value="">Todos los Vendedores</option>
+            </select>
+            <button type="button" onclick="openComisionesConfigModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs sm:text-sm font-semibold rounded-lg border border-purple-200 transition-colors">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              Configurar Metas y % por Categoría
+            </button>
+            <button type="button" id="btn-open-comisiones-api" onclick="openComisionesApiModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs sm:text-sm font-semibold rounded-lg border border-indigo-200 transition-colors">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              Sincronizar API de Productos
+              <span id="com-api-status-pill" class="ml-0.5 bg-indigo-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportComisionesExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Exportar Excel (A - I)
+            </button>
+            <button type="button" onclick="exportComisionesPDF()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              Exportar PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden max-w-6xl">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-purple-900 text-white font-bold border-b border-purple-950" style="background-color:#4c1d95;color:#ffffff;">
+                <tr>
+                  <th scope="col" class="px-2.5 py-2.5 text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">A. Vendedor</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">B. Categoría</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">C. Ventas</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">D. Presupuesto</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">E. Ejecución</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-center text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">F. % Com.</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">G. Com. Bruta</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">Devoluciones</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right text-white whitespace-nowrap" style="background-color:#4c1d95;color:#ffffff;">H. Deducción</th>
+                  <th scope="col" class="px-2.5 py-2.5 text-right font-bold text-white bg-purple-950/60 whitespace-nowrap" style="background-color:#3b0764;color:#ffffff;">I. Com. Neta</th>
+                </tr>
+              </thead>
+              <tbody id="comisiones-tbody" class="divide-y divide-slate-100 font-mono tabular-nums">
+                <tr><td colspan="10" class="p-6 text-center text-slate-400 italic font-sans">No hay datos de comisiones cargados. Usa el botón "1. Cargar Ventas (vtacat)" para liquidar.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== TAB 6: GOOGLE SHEETS & ENVÍO GMAIL ==================== -->
 
     <section id="tab-sheets" class="tab-content hidden space-y-4">
@@ -3462,6 +3605,170 @@
 
 
   <!-- ==================== MODAL: CARGA DE HORAS EXTRAS DESDE RELOJ MARCADOR ==================== -->
+  <!-- MODAL: SELECCIONAR VENDEDOR PARA EXPORTAR PDF DE COMISIONES -->
+  <div id="modal-comisiones-pdf-vendedor" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/60 z-50 hidden overflow-y-auto p-2 sm:p-4 flex flex-col justify-start sm:justify-center items-center no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Exportar PDF por Vendedor</h3>
+            <p class="text-xs text-slate-500">Seleccione el vendedor para generar su liquidación individual</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeComisionesPdfModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div>
+          <label for="com-pdf-vendedor-select" class="block text-xs font-semibold text-slate-700 mb-1">Vendedor</label>
+          <select id="com-pdf-vendedor-select" onchange="updateComisionesPdfVendorPreview()" class="w-full text-xs sm:text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"></select>
+        </div>
+        <div id="com-pdf-vendor-preview" class="bg-purple-50/70 border border-purple-200 rounded-xl p-3 text-xs space-y-1.5 font-mono"></div>
+      </div>
+      <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button type="button" onclick="closeComisionesPdfModal()" class="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg text-xs font-semibold">Cancelar</button>
+        <button type="button" onclick="confirmExportComisionesPdfByVendor()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-sm">Descargar PDF del Vendedor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SINCRONIZAR API DE PRODUCTOS & MAESTRO DE CATEGORÍAS -->
+  <div id="modal-comisiones-api" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/60 z-50 hidden overflow-y-auto p-2 sm:p-4 flex flex-col justify-start sm:justify-center items-center no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Sincronizar API de Productos</h3>
+            <p class="text-xs text-slate-500">Mapea <span class="font-mono text-indigo-600 font-bold">pro_codigo</span> con <span class="font-mono text-indigo-600 font-bold">det_catego</span> y sincroniza el maestro con Google Sheets</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeComisionesApiModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100" aria-label="Cerrar">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div>
+          <label for="com-api-url-input" class="block text-xs font-semibold text-slate-700 mb-1">Enlace / URL privada de la API de Productos</label>
+          <div class="flex gap-2">
+            <input type="url" id="com-api-url-input" placeholder="https://tu-api-privada.com/productos..." class="flex-1 text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+            <button type="button" onclick="fetchComisionesApiProducts()" id="btn-com-fetch-api" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm whitespace-nowrap flex items-center gap-1.5">
+              Ejecutar
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">🔒 La URL se guarda únicamente en la caché local de este navegador (nunca en el código ni en Google Sheets).</p>
+        </div>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-slate-400 text-[10px] uppercase font-bold tracking-wider">o pegar respuesta JSON / NDJSON</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <div>
+          <label for="com-api-json-input" class="block text-xs font-semibold text-slate-700 mb-1">JSON / NDJSON de Productos (pro_codigo y det_catego)</label>
+          <textarea id="com-api-json-input" rows="5" placeholder='[{"pro_codigo": "11262060", "det_catego": 5}, ...]' class="w-full text-xs font-mono border border-slate-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50"></textarea>
+          <div class="mt-2 flex justify-end">
+            <button type="button" onclick="saveComisionesPastedJson()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors">
+              Guardar Productos desde JSON
+            </button>
+          </div>
+        </div>
+
+        <div id="com-api-sync-feedback" class="hidden text-xs p-3 rounded-lg"></div>
+      </div>
+
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+        <span id="com-api-items-count-label" class="text-xs text-slate-600 font-semibold">0 productos mapeados</span>
+        <span class="text-[11px] text-slate-400">Se cierra automáticamente al finalizar el guardado</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN DE REGLAS DE COMISIÓN -->
+  <div id="modal-comisiones-config" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/60 z-50 hidden overflow-y-auto p-2 sm:p-4 flex flex-col justify-start sm:justify-center items-center no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Configuración de Reglas de Comisión</h3>
+            <p class="text-xs text-slate-500">Define el % de comisión y la meta mínima de ejecución por categoría</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeComisionesConfigModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100" aria-label="Cerrar">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <p class="text-xs text-slate-600 bg-amber-50 border border-amber-200 p-3 rounded-lg leading-relaxed">
+          <strong class="text-amber-800">Regla de Cumplimiento:</strong> Si la ejecución real del vendedor en la categoría es mayor o igual a la <strong>Meta Mínima (%)</strong>, se liquidará el <strong>% de Comisión</strong> sobre sus ventas. Si no alcanza la meta, la comisión será ₡0.
+        </p>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+              <tr>
+                <th scope="col" class="p-3">Categoría</th>
+                <th scope="col" class="p-3 text-center w-32">Meta Mínima (%)</th>
+                <th scope="col" class="p-3 text-center w-32">% Comisión</th>
+                <th scope="col" class="p-3 text-center w-24">Activo</th>
+              </tr>
+            </thead>
+            <tbody id="comisiones-config-rules-tbody" class="divide-y divide-slate-100">
+              <!-- Poblado dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900">↩️ Tope Máximo de Devoluciones por Vendedor (% del Presupuesto Total)</h4>
+            <p class="text-xs text-slate-500">Se calcula automáticamente aplicando el <strong>% de Tope</strong> (por defecto <strong>0.5%</strong>) sobre el <strong>Presupuesto Total</strong> del vendedor cargado en <em>vtacat</em>. Si sus devoluciones aplicables superan ese tope, el excedente se debita en <strong>H. Deducción</strong>.</p>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th scope="col" class="p-2.5">Vendedor</th>
+                  <th scope="col" class="p-2.5 text-center w-20">Nº Vend.</th>
+                  <th scope="col" class="p-2.5 text-center w-32">% Tope Dev.</th>
+                  <th scope="col" class="p-2.5 text-right w-36">Presupuesto</th>
+                  <th scope="col" class="p-2.5 text-right w-36">Tope Calculado</th>
+                </tr>
+              </thead>
+              <tbody id="comisiones-config-vendors-tbody" class="divide-y divide-slate-100">
+                <!-- Poblado dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+        <button type="button" onclick="resetComisionesDefaultRules()" class="text-xs text-slate-600 hover:text-slate-900 font-medium underline">
+          Restablecer Valores Predeterminados
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeComisionesConfigModal()" class="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg text-xs font-semibold transition-colors">
+            Cancelar
+          </button>
+          <button type="button" onclick="saveComisionesConfigRules()" class="px-4 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors">
+            Guardar y Recalcular
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-reloj-marcador" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/60 z-50 hidden overflow-y-auto p-2 sm:p-4 flex flex-col justify-start sm:justify-center items-center no-print">
     <div class="bg-white rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 text-xs flex flex-col max-h-[92vh] space-y-4 m-auto">
       
@@ -4249,7 +4556,7 @@
 
         </div>
 
-        <div class="grid grid-cols-2 gap-2 bg-purple-50/70 p-2.5 rounded-lg border border-purple-200">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-purple-50/70 p-2.5 rounded-lg border border-purple-200">
           <div>
             <label class="block font-semibold text-purple-900 mb-1">⏰ Nº Reloj Marcador</label>
             <input type="text" id="inp-codigo-reloj" placeholder="Ej: 1, 2, 4..." class="w-full border border-purple-300 rounded-lg p-2 font-mono font-bold text-purple-950 bg-white text-xs" title="Número de empleado en el reloj marcador biométrico para cálculo automático de horas extras">
@@ -4257,6 +4564,10 @@
           <div>
             <label class="block font-semibold text-purple-900 mb-1">Nombre en Reloj (Alias)</label>
             <input type="text" id="inp-alias-reloj" placeholder="Ej: FELIPE, JONATHAN..." class="w-full border border-purple-300 rounded-lg p-2 uppercase text-purple-950 bg-white text-xs" title="Nombre con el que se identifica en el reporte del reloj marcador">
+          </div>
+          <div>
+            <label class="block font-semibold text-indigo-900 mb-1">🏷️ Número de Vendedor</label>
+            <input type="text" id="inp-numero-vendedor" placeholder="Ej: 2, 3, 4, 5, 9..." class="w-full border border-indigo-300 rounded-lg p-2 font-mono font-bold text-indigo-950 bg-white text-xs" title="Número de agente vendedor utilizado para cruzar comisiones y devoluciones">
           </div>
         </div>
 
@@ -5836,6 +6147,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       if (typeof updateProveedoresUI === "function") updateProveedoresUI();
       if (typeof renderGastosTable === "function") renderGastosTable();
       if (typeof updateProveedoresUI === "function") updateProveedoresUI();
+      if (typeof initComisionesDropzone === "function") initComisionesDropzone();
+      if (typeof updateComisionesApiStatusPill === "function") updateComisionesApiStatusPill();
       renderEmployeesTable();
     }
 
@@ -9005,8 +9318,14 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       renderAguinaldoModule();
       renderAccountingModule();
       populateSelects();
+      if (typeof refreshComisionesVendedorFilter === "function" && typeof comisionesData !== "undefined" && comisionesData.length > 0) {
+        refreshComisionesVendedorFilter();
+        renderComisionesTable();
+      }
       if (typeof renderGastosTable === "function") renderGastosTable();
       if (typeof updateProveedoresUI === "function") updateProveedoresUI();
+      if (typeof initComisionesDropzone === "function") initComisionesDropzone();
+      if (typeof updateComisionesApiStatusPill === "function") updateComisionesApiStatusPill();
 
       if (sheetsApiUrl) {
         document.getElementById("sheets-url-input").value = sheetsApiUrl;
@@ -9838,6 +10157,8 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         extraHours: extraHours,
         gastos: (typeof gastosList !== "undefined" && Array.isArray(gastosList)) ? gastosList : [],
         catalogoProveedores: (typeof getCatalogoProveedores === "function") ? getCatalogoProveedores() : [],
+        maestroCategoriasComisiones: (typeof getMaestroCategoriasComisionesPayload === "function") ? getMaestroCategoriasComisionesPayload() : [],
+        maestroProductosComisiones: (typeof comisionesProductsDirty !== "undefined" && comisionesProductsDirty && typeof getMaestroProductosComisionesPayload === "function") ? getMaestroProductosComisionesPayload() : undefined,
         reminderConfig: (typeof getAdminReminderConfig === "function") ? getAdminReminderConfig() : null,
         currentPeriod: currentPeriod,
         highestActivePeriod: getHighestActivePeriod()
@@ -9847,6 +10168,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
         await postToAppsScript(sheetsApiUrl, payload);
 
         // Al subirse con éxito, eliminamos el lote sincronizado de la cola
+        if (typeof comisionesProductsDirty !== "undefined") comisionesProductsDirty = false;
         syncQueue = syncQueue.slice(queueBatchLength);
         localStorage.setItem("hc_sync_queue", JSON.stringify(syncQueue));
         isSyncingActive = false;
@@ -10007,6 +10329,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
                   id: stableId,
                   codigoReloj: e.codigoReloj || (existing ? existing.codigoReloj : "") || (def ? def.codigoReloj : ""),
                   aliasReloj: e.aliasReloj || (existing ? existing.aliasReloj : "") || (def ? def.aliasReloj : ""),
+                  numeroVendedor: (e.numeroVendedor !== undefined && e.numeroVendedor !== null && String(e.numeroVendedor).trim() !== "") ? String(e.numeroVendedor).trim() : (existing ? (existing.numeroVendedor || "") : ""),
                   horasExtraQuincena: existing ? (existing.horasExtraQuincena || 0) : 0,
                   feriadosLaborados: existing ? (existing.feriadosLaborados || 0) : 0,
                   estado: e.estado || "activo",
@@ -10111,6 +10434,11 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           // 9. Maestro Oficial de Proveedores (Maestro_Proveedores)
           if (json.data.catalogoProveedores !== undefined && Array.isArray(json.data.catalogoProveedores)) {
             saveCatalogoProveedores(json.data.catalogoProveedores);
+          }
+
+          // 9.5 Maestros de Categorías y Productos para Comisiones
+          if (typeof applyCloudComisionesMasters === "function") {
+            applyCloudComisionesMasters(json.data.maestroCategoriasComisiones, json.data.maestroProductosComisiones);
           }
 
           // 10. Configuración de Recordatorios Administrativos y Estado Real de Triggers
@@ -12381,6 +12709,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
             <div class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
               ${emp.nombre}
               ${emp.codigoReloj ? `<span class="text-[10px] bg-purple-100 text-purple-900 font-bold px-1.5 py-0.5 rounded border border-purple-200 font-mono" title="Código en Reloj Marcador: #${emp.codigoReloj} (${emp.aliasReloj || emp.nombre})">⏰ #${emp.codigoReloj}</span>` : ''}
+              ${emp.numeroVendedor ? `<span class="text-[10px] bg-indigo-100 text-indigo-900 font-bold px-1.5 py-0.5 rounded border border-indigo-200 font-mono" title="Número de Vendedor para Comisiones y Devoluciones">🏷️ Vend #${escapeHtml(emp.numeroVendedor)}</span>` : ''}
               ${isInactive ? '<span class="text-[10px] bg-rose-100 text-rose-800 font-black px-1.5 py-0.2 rounded border border-rose-300">INACTIVO</span>' : ''}
             </div>
             <div class="text-slate-500 text-xs">${emp.cedula} · ${emp.correo}</div>
@@ -16775,6 +17104,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       document.getElementById("inp-confianza").value = "false";
       const inpCod = document.getElementById("inp-codigo-reloj"); if (inpCod) inpCod.value = "";
       const inpAlias = document.getElementById("inp-alias-reloj"); if (inpAlias) inpAlias.value = "";
+      const inpVend = document.getElementById("inp-numero-vendedor"); if (inpVend) inpVend.value = "";
       document.getElementById("inp-estado").value = "activo";
       document.getElementById("inp-fecha-salida").value = "";
       toggleFechaSalidaInput("activo");
@@ -16796,6 +17126,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       document.getElementById("inp-confianza").value = emp.esConfianza ? "true" : "false";
       const inpCod = document.getElementById("inp-codigo-reloj"); if (inpCod) inpCod.value = emp.codigoReloj || "";
       const inpAlias = document.getElementById("inp-alias-reloj"); if (inpAlias) inpAlias.value = emp.aliasReloj || "";
+      const inpVend = document.getElementById("inp-numero-vendedor"); if (inpVend) inpVend.value = emp.numeroVendedor || "";
       document.getElementById("inp-estado").value = emp.estado || "activo";
       document.getElementById("inp-fecha-salida").value = emp.fechaSalida || "";
       toggleFechaSalidaInput(emp.estado || "activo");
@@ -16820,6 +17151,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       const correo = document.getElementById("inp-correo").value.trim();
       const codigoReloj = (document.getElementById("inp-codigo-reloj")?.value || "").trim();
       const aliasReloj = (document.getElementById("inp-alias-reloj")?.value || "").trim().toUpperCase();
+      const numeroVendedor = (document.getElementById("inp-numero-vendedor")?.value || "").trim();
       const estado = document.getElementById("inp-estado").value || "activo";
       const fechaSalida = estado === "inactivo" ? (document.getElementById("inp-fecha-salida").value || new Date().toISOString().split("T")[0]) : null;
 
@@ -16838,6 +17170,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           emp.correo = correo;
           emp.codigoReloj = codigoReloj;
           emp.aliasReloj = aliasReloj;
+          emp.numeroVendedor = numeroVendedor;
           emp.estado = estado;
           emp.fechaSalida = fechaSalida;
           savedEmp = emp;
@@ -16857,6 +17190,7 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
           correo: correo,
           codigoReloj: codigoReloj,
           aliasReloj: aliasReloj,
+          numeroVendedor: numeroVendedor,
           estado: estado,
           fechaSalida: fechaSalida,
           diasDisfrutados: 0,
@@ -16877,17 +17211,23 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       renderAguinaldoModule();
       renderAccountingModule();
       populateSelects();
+      if (typeof refreshComisionesVendedorFilter === "function" && typeof comisionesData !== "undefined" && comisionesData.length > 0) {
+        refreshComisionesVendedorFilter();
+        renderComisionesTable();
+      }
 
       if (savedEmp && sheetsApiUrl) {
-        // Envío atómico inmediato a Google Sheets (garantiza persistencia sin depender de syncAll)
+        // Envío atómico rápido (1 sola fila en Colaboradores, ~1-2s) sin reescribir las 12 hojas
+        updateSyncIndicator("syncing", "Guardando...");
         postToAppsScript(sheetsApiUrl, {
           action: "saveEmployee",
           employee: savedEmp
-        }).catch(err => console.warn("Error en saveEmployee atómico:", err));
-      }
-
-      if (typeof syncAllToSheets === "function" && sheetsApiUrl) {
-        syncAllToSheets();
+        }).then(() => {
+          updateSyncIndicator("synced");
+        }).catch(err => {
+          console.warn("Error en saveEmployee atómico, respaldando con syncAll:", err);
+          if (typeof syncAllToSheets === "function") syncAllToSheets();
+        });
       }
     }
 
@@ -16933,6 +17273,10 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       renderAguinaldoModule();
       renderAccountingModule();
       populateSelects();
+      if (typeof refreshComisionesVendedorFilter === "function" && typeof comisionesData !== "undefined" && comisionesData.length > 0) {
+        refreshComisionesVendedorFilter();
+        renderComisionesTable();
+      }
 
       showToast(`Colaborador ${emp.nombre} marcado como INACTIVO (Fecha salida: ${fechaSalida})`);
 
@@ -17536,6 +17880,1909 @@ const OFFICIAL_LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4g
       const passInput = document.getElementById("login-pass-input");
       if (passInput) passInput.value = "";
       showToast("Sesión cerrada correctamente.", "info");
+    }
+
+    // =========================================================================
+    // MÓDULO: CÁLCULO Y LIQUIDACIÓN DE COMISIONES POR VENDEDOR (vtacat.xls)
+    // Extraído e integrado desde D Castro PZ · Gestión de Cuentas por Cobrar
+    // =========================================================================
+    let comisionesData = [];
+    let vtaCatRawData = [];
+    let vendedorDeductions = {};
+    let devolucionesData = [];
+    let devolucionesMotivosSeleccionados = {};
+    let devolucionesSubcatsSeleccionadas = {};
+
+    const DEFAULT_VENDOR_DEV_PCT = 0.5;
+    let vendorDevolucionPcts = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('hc_comisiones_vendor_dev_pcts'));
+        if (saved && typeof saved === 'object') return saved;
+      } catch (e) {}
+      return {};
+    })();
+
+    function getVendorLimitKey(vendedorNameOrCode) {
+      const s = String(vendedorNameOrCode || '').trim();
+      const lead = s.match(/^0*(\d+)\b/);
+      if (lead) return String(parseInt(lead[1], 10));
+      return normalizeComName(s);
+    }
+
+    function getVendorDevolucionPct(vendedorNameOrCode) {
+      const k = getVendorLimitKey(vendedorNameOrCode);
+      if (k && vendorDevolucionPcts[k] !== undefined && vendorDevolucionPcts[k] !== null && !isNaN(vendorDevolucionPcts[k])) {
+        return Number(vendorDevolucionPcts[k]);
+      }
+      const norm = normalizeComName(vendedorNameOrCode);
+      if (norm && vendorDevolucionPcts[norm] !== undefined && !isNaN(vendorDevolucionPcts[norm])) {
+        return Number(vendorDevolucionPcts[norm]);
+      }
+      return DEFAULT_VENDOR_DEV_PCT;
+    }
+
+    function getVendorTotalBudget(vtacatVendedorOrCode) {
+      if (!comisionesData || comisionesData.length === 0) return 0;
+      const targetKey = getVendorLimitKey(vtacatVendedorOrCode);
+      let sum = 0;
+      for (let i = 0; i < comisionesData.length; i++) {
+        const d = comisionesData[i];
+        if (d.vendedor === vtacatVendedorOrCode || getVendorLimitKey(d.vendedor) === targetKey) {
+          sum += Number(d.presupuesto || 0);
+        }
+      }
+      return sum;
+    }
+
+    function getVendorDevolucionLimit(vendedorNameOrCode, explicitBudget) {
+      const pct = getVendorDevolucionPct(vendedorNameOrCode);
+      const budget = (explicitBudget !== undefined && explicitBudget !== null)
+        ? Number(explicitBudget)
+        : getVendorTotalBudget(vendedorNameOrCode);
+      if (budget <= 0 || pct <= 0) return 0;
+      return Math.round(budget * (pct / 100));
+    }
+
+    function getAssignedVendorCodesSet() {
+      const codes = new Set();
+      if (typeof employees !== 'undefined' && Array.isArray(employees)) {
+        employees.forEach(e => {
+          if (e.estado === 'inactivo') return;
+          const nv = String(e.numeroVendedor || '').trim();
+          if (nv) codes.add(nv);
+        });
+      }
+      return codes;
+    }
+
+    function isVendedorAssignedToCollaborator(vtacatVendedor) {
+      const assignedCodes = getAssignedVendorCodesSet();
+      // Si aún no hay ningún colaborador con Número de Vendedor asignado, mostrar todos para no bloquear
+      if (assignedCodes.size === 0) return true;
+      for (const code of assignedCodes) {
+        if (resolveVendedorMatchesCode(vtacatVendedor, code)) return true;
+      }
+      return false;
+    }
+
+    function getFilteredComisionesGrouped() {
+      const selFilter = document.getElementById('com-vendedor-filter');
+      const vendedorFilter = selFilter ? selFilter.value : '';
+      const grouped = {};
+      comisionesData.forEach(item => {
+        if (!isVendedorAssignedToCollaborator(item.vendedor)) return;
+        if (!vendedorFilter || item.vendedor === vendedorFilter) {
+          if (!grouped[item.vendedor]) grouped[item.vendedor] = [];
+          grouped[item.vendedor].push(item);
+        }
+      });
+      return grouped;
+    }
+
+    function refreshComisionesVendedorFilter() {
+      const selCom = document.getElementById('com-vendedor-filter');
+      if (!selCom) return;
+      const prevVal = selCom.value;
+      const vendedoresSet = new Set();
+      comisionesData.forEach(item => {
+        if (isVendedorAssignedToCollaborator(item.vendedor)) {
+          vendedoresSet.add(item.vendedor);
+        }
+      });
+      selCom.innerHTML = '<option value="">Todos los Vendedores Asignados</option>';
+      Array.from(vendedoresSet).sort().forEach(v => {
+        const opt1 = document.createElement('option');
+        opt1.value = v;
+        opt1.textContent = v;
+        selCom.appendChild(opt1);
+      });
+      if (prevVal && vendedoresSet.has(prevVal)) {
+        selCom.value = prevVal;
+      }
+    }
+
+    function isDevolucionItemIncluded(d) {
+      if (!d) return false;
+      if (!devolucionesMotivosSeleccionados[d.motivoKey]) return false;
+      const subKey = d.subcategoriaKey || 'SIN SUBCAT';
+      if (devolucionesSubcatsSeleccionadas[subKey] === false) return false;
+      return true;
+    }
+
+    function getDevolucionesTotalForVendor(vtacatVendedor) {
+      if (!devolucionesData || devolucionesData.length === 0) return 0;
+      const modeEl = document.getElementById('com-dev-amount-mode');
+      const useConIva = modeEl && modeEl.value === 'con_iva';
+      let totalDev = 0;
+      for (let i = 0; i < devolucionesData.length; i++) {
+        const d = devolucionesData[i];
+        if (!isDevolucionItemIncluded(d)) continue;
+        if (!resolveVendedorMatchesCode(vtacatVendedor, d.vendedorCodigo)) continue;
+        totalDev += useConIva ? d.valorMasIva : d.valorTotal;
+      }
+      return totalDev;
+    }
+
+    function getVendorExcessDevolucionDeduction(vtacatVendedor) {
+      const totalDev = getDevolucionesTotalForVendor(vtacatVendedor);
+      const pct = getVendorDevolucionPct(vtacatVendedor);
+      const budget = getVendorTotalBudget(vtacatVendedor);
+      const limit = getVendorDevolucionLimit(vtacatVendedor, budget);
+      const excess = (limit > 0 && totalDev > limit) ? Math.round(totalDev - limit) : 0;
+      return { totalDev, pct, budget, limit, excess };
+    }
+
+    function getEffectiveVendedorDeduction(vtacatVendedor) {
+      const info = getVendorExcessDevolucionDeduction(vtacatVendedor);
+      if (vendedorDeductions[vtacatVendedor] !== undefined && vendedorDeductions[vtacatVendedor] !== null) {
+        return { ...info, deduccion: Number(vendedorDeductions[vtacatVendedor]) || 0, isManual: true };
+      }
+      return { ...info, deduccion: info.excess, isManual: false };
+    }
+
+    const defaultComisionesCategoryNames = {
+      '1': '1 - CAFE Y BEBIDAS',
+      '2': '2 - CONFITERIA',
+      '3': '3 - CPW',
+      '4': '4 - CULINARIOS',
+      '5': '5 - LACTEOS',
+      '6': '6 - MALHER',
+      '7': '7 - NATURES HEART',
+      '8': '8 - NUTRICION',
+      '10': '10 - patitod',
+      '17': '17 - Especiales',
+      '18': '18 - Purina',
+      '19': '19 - CHOCO + CEREAL'
+    };
+
+    let comisionesCategoryMaster = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('hc_comisiones_category_master'));
+        if (saved && typeof saved === 'object' && Object.keys(saved).length > 0) return saved;
+      } catch (e) {}
+      return { ...defaultComisionesCategoryNames };
+    })();
+
+    let comisionesProductCategoryMap = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('dhc_product_category_map'));
+        if (saved && typeof saved === 'object') return saved;
+      } catch (e) {}
+      return {};
+    })();
+
+    let comisionesProductNames = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('hc_comisiones_product_names'));
+        if (saved && typeof saved === 'object') return saved;
+      } catch (e) {}
+      return {};
+    })();
+    let comisionesProductSubcatMap = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('hc_comisiones_product_subcat_map'));
+        if (saved && typeof saved === 'object') return saved;
+      } catch (e) {}
+      return {};
+    })();
+    let comisionesProductsDirty = false;
+
+    const defaultComisionesSubcategoryNames = {
+      '1': '1 - Adultos', '2': '2 - Bases Y Otros', '3': '3 - Caldos', '4': '4 - Caldos Liquidos',
+      '5': '5 - Chile', '6': '6 - Chocolates Importado', '7': '7 - Cremas En Polvo', '8': '8 - De la Huerta',
+      '9': '9 - Dolce Gusto', '10': '10 - Especies', '11': '11 - Familia', '12': '12 - Gums',
+      '13': '13 - Healthy Beverages', '14': '14 - Lacteos Refrigerados', '15': '15 - Leche Condensada', '16': '16 - Leche Evaporada',
+      '17': '17 - Maquinas DG', '18': '18 - Milo', '19': '19 - Mixes', '20': '20 - Nescafe',
+      '21': '21 - Nesquik', '22': '22 - Nestle Esencial', '23': '23 - Niños', '24': '24 - Presto',
+      '25': '25 - Sopas Deshidratadas', '26': '26 - Starbucks', '27': '27 - Small Bags', '28': '28 - Large Bags',
+      '29': '29 - Medium Bags', '30': '30 - Mini Bags', '31': '31 - Pouch', '32': '32 - Lata (Multi Serve)',
+      '33': '33 - Lata (Single Serve)', '34': '34 - Treats', '35': '35 - Litters', '36': '36 - CAT DRY',
+      '37': '37 - CAT WET', '38': '38 - DOG DRY', '39': '39 - DOG WET', '40': '40 - LITTER',
+      '41': '41 - DOG LITTER', '42': '42 - Baby Food', '43': '43 - Meals & Drinks', '44': '44 - Nutrition Infantil',
+      '45': '45 - Nutrition Infantil Etp3', '46': '46 - Dog - Treats', '47': '47 - Cat - treats'
+    };
+
+    function getComisionesSubcategoryDisplayName(subcatId) {
+      const idStr = String(subcatId || '').trim();
+      if (!idStr) return 'SIN SUBCAT';
+      if (defaultComisionesSubcategoryNames[idStr]) return defaultComisionesSubcategoryNames[idStr];
+      return `Subcat ${idStr}`;
+    }
+
+    function getComisionesCategoryDisplayName(catId) {
+      const idStr = String(catId || '').trim();
+      if (!idStr) return 'Sin Categoría';
+      if (comisionesCategoryMaster[idStr]) return comisionesCategoryMaster[idStr];
+      if (defaultComisionesCategoryNames[idStr]) return defaultComisionesCategoryNames[idStr];
+      return idStr;
+    }
+
+    function updateComisionesApiStatusPill() {
+      const count = Object.keys(comisionesProductCategoryMap || {}).length;
+      const pill = document.getElementById('com-api-status-pill');
+      if (pill) pill.textContent = count;
+      const lbl = document.getElementById('com-api-items-count-label');
+      if (lbl) lbl.textContent = `${count.toLocaleString()} productos mapeados`;
+    }
+
+    function openComisionesApiModal() {
+      updateComisionesApiStatusPill();
+      const urlInput = document.getElementById('com-api-url-input');
+      if (urlInput && !urlInput.value) {
+        const cachedUrl = localStorage.getItem('hc_comisiones_api_url') || '';
+        if (cachedUrl) urlInput.value = cachedUrl;
+      }
+      const feedback = document.getElementById('com-api-sync-feedback');
+      if (feedback) feedback.classList.add('hidden');
+      const modal = document.getElementById('modal-comisiones-api');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeComisionesApiModal() {
+      const modal = document.getElementById('modal-comisiones-api');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function parseComisionesProductJsonOrNdjson(text) {
+      if (!text || typeof text !== 'string') return [];
+      text = text.trim();
+      if (!text) return [];
+
+      // 1. Intentar parsear como JSON estándar (Array u Objeto)
+      try {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.data)) return parsed.data;
+          if (Array.isArray(parsed.items)) return parsed.items;
+          if (Array.isArray(parsed.productos)) return parsed.productos;
+          return [parsed];
+        }
+      } catch (e) {
+        // Proceder a NDJSON / objetos consecutivos (ignora marcas como "fin fin")
+      }
+
+      text = text.replace(/\}\s*\{/g, '}\n{');
+      text = text.replace(/\}\s*,\s*\{/g, '}\n{');
+
+      const lines = text.split('\n');
+      const items = [];
+      for (let i = 0; i < lines.length; i++) {
+        let l = lines[i].trim();
+        if (!l) continue;
+        if (l.endsWith(',')) l = l.slice(0, -1).trim();
+        if (!l.startsWith('{') && !l.startsWith('[')) continue;
+        try {
+          const obj = JSON.parse(l);
+          if (Array.isArray(obj)) {
+            obj.forEach(x => { if (x && typeof x === 'object') items.push(x); });
+          } else if (obj && typeof obj === 'object') {
+            items.push(obj);
+          }
+        } catch (err) {
+          // Ignorar líneas no JSON (ej. FIN / fin fin)
+        }
+      }
+      return items;
+    }
+
+    async function fetchComisionesApiProducts() {
+      const urlInput = document.getElementById('com-api-url-input');
+      const url = urlInput ? urlInput.value.replace(/[\s\u00a0]+/g, '').trim() : '';
+      if (urlInput && url) urlInput.value = url;
+      const feedback = document.getElementById('com-api-sync-feedback');
+      const btn = document.getElementById('btn-com-fetch-api');
+
+      if (!url) {
+        if (feedback) {
+          feedback.className = 'text-xs p-3 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 block';
+          feedback.textContent = 'Por favor ingresa la URL privada de la API de productos.';
+        }
+        return;
+      }
+
+      // Guardar URL exclusivamente en caché local del navegador (nunca en código ni en Sheets)
+      localStorage.setItem('hc_comisiones_api_url', url);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Conectando...';
+      }
+      if (feedback) {
+        feedback.className = 'text-xs p-3 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 block';
+        feedback.textContent = 'Descargando catálogo de productos a través del servidor privado de Google Apps Script...';
+      }
+
+      let items = [];
+      let usedGasError = '';
+
+      // 1. Canal Principal Privado: Google Apps Script (sin CORS, sin bloqueo HTTP->HTTPS, soporta 5+ MB NDJSON)
+      if (typeof sheetsApiUrl !== 'undefined' && sheetsApiUrl) {
+        try {
+          const gasRes = await fetch(sheetsApiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'fetchComisionesProductsApi',
+              apiUrl: url
+            })
+          });
+          const gasJson = await gasRes.json();
+          if (gasJson && gasJson.status === 'success' && Array.isArray(gasJson.products)) {
+            items = gasJson.products;
+          } else if (gasJson && gasJson.message) {
+            usedGasError = gasJson.message;
+          }
+        } catch (gasErr) {
+          usedGasError = gasErr && gasErr.message ? gasErr.message : String(gasErr);
+        }
+      }
+
+      // 2. Fallback directo (si no hay GAS conectado o aún no se ha actualizado el Apps Script)
+      if (!items || items.length === 0) {
+        const tryUrls = url.startsWith('http://') ? [url.replace(/^http:\/\//i, 'https://'), url] : [url];
+        for (const candidateUrl of tryUrls) {
+          try {
+            const res = await fetch(candidateUrl);
+            if (res && res.ok) {
+              const rawText = await res.text();
+              const parsed = parseComisionesProductJsonOrNdjson(rawText);
+              if (parsed && parsed.length > 0) {
+                items = parsed;
+                break;
+              }
+            }
+          } catch (directErr) {
+            // Bloqueado por CORS en navegador
+          }
+        }
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Ejecutar';
+      }
+
+      if (!items || items.length === 0) {
+        if (feedback) {
+          feedback.className = 'text-xs p-3 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 block';
+          const needsGasDeploy = usedGasError && usedGasError.toLowerCase().includes('no reconocida');
+          feedback.innerHTML = needsGasDeploy
+            ? '<strong>Actualización de Apps Script pendiente:</strong> Para descargar esta API sin bloqueo CORS ni límite de tamaño (5+ MB), actualiza tu Google Apps Script con el nuevo <code>google_apps_script.txt</code> (Nueva versión) y vuelve a pulsar <em>Ejecutar</em>.'
+            : `<strong>No se pudo descargar desde el navegador (CORS / redirección HTTP→HTTPS):</strong> ${usedGasError ? escapeHtml(usedGasError) + '. ' : ''}Asegúrate de tener actualizado tu Google Apps Script (Nueva versión) o pega la respuesta JSON/NDJSON en el campo inferior.`;
+        }
+        return;
+      }
+
+      saveComisionesProductMappingFromItems(items);
+    }
+
+    function saveComisionesPastedJson() {
+      const jsonInput = document.getElementById('com-api-json-input');
+      const raw = jsonInput ? jsonInput.value.trim() : '';
+      const feedback = document.getElementById('com-api-sync-feedback');
+      if (!raw) return;
+
+      const items = parseComisionesProductJsonOrNdjson(raw);
+      if (!items || items.length === 0) {
+        if (feedback) {
+          feedback.className = 'text-xs p-3 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 block';
+          feedback.textContent = 'No se pudieron extraer productos del texto ingresado. Asegúrate de pegar JSON o líneas NDJSON.';
+        }
+        return;
+      }
+
+      saveComisionesProductMappingFromItems(items);
+    }
+
+    function saveComisionesProductMappingFromItems(items) {
+      const feedback = document.getElementById('com-api-sync-feedback');
+      let mapped = 0;
+
+      (items || []).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const cod = item.pro_codigo || item.codigo || item.sku || item.cod;
+        let cat = item.det_catego !== undefined ? item.det_catego : (item.categoria !== undefined ? item.categoria : item.cat);
+        if ((cat === undefined || cat === null || String(cat).trim() === '') && Array.isArray(item.pro_jerarquias) && item.pro_jerarquias.length > 0) {
+          cat = item.pro_jerarquias[0].det_catego;
+        }
+        const nomProd = item.pro_nombre || item.pro_descri || item.descripcion || item.nombre || '';
+        let subcat = item.det_subcat !== undefined ? item.det_subcat : (item.subcategoriaId !== undefined ? item.subcategoriaId : '');
+        if ((subcat === undefined || subcat === null || String(subcat).trim() === '') && Array.isArray(item.pro_jerarquias) && item.pro_jerarquias.length > 0) {
+          subcat = item.pro_jerarquias[0].det_subcat || '';
+        }
+        const catNomApi = item.cat_nombre || item.categoria_nombre || (Array.isArray(item.pro_jerarquias) && item.pro_jerarquias[0] && (item.pro_jerarquias[0].cat_nombre || item.pro_jerarquias[0].det_nombre)) || '';
+
+        if (cod !== undefined && cod !== null && String(cod).trim() !== '' && cat !== undefined && cat !== null && String(cat).trim() !== '') {
+          const codKey = String(cod).trim();
+          const catId = String(cat).trim();
+          comisionesProductCategoryMap[codKey] = catId;
+          if (subcat !== undefined && subcat !== null && String(subcat).trim() !== '') {
+            comisionesProductSubcatMap[codKey] = String(subcat).trim();
+          }
+          if (nomProd) {
+            comisionesProductNames[codKey] = String(nomProd).trim();
+          }
+          if (!comisionesCategoryMaster[catId]) {
+            const catDisplay = catNomApi ? `${catId} - ${String(catNomApi).trim()}` : getComisionesCategoryDisplayName(catId);
+            comisionesCategoryMaster[catId] = catDisplay;
+          }
+          const fullCatName = getComisionesCategoryDisplayName(catId);
+          if (!comisionesCategoryRules[fullCatName]) {
+            comisionesCategoryRules[fullCatName] = { rate: 2.0, minExec: 80.0, active: true };
+          }
+          mapped++;
+        }
+      });
+
+      localStorage.setItem('dhc_product_category_map', JSON.stringify(comisionesProductCategoryMap));
+      localStorage.setItem('hc_comisiones_product_names', JSON.stringify(comisionesProductNames));
+      localStorage.setItem('hc_comisiones_product_subcat_map', JSON.stringify(comisionesProductSubcatMap));
+      localStorage.setItem('hc_comisiones_category_master', JSON.stringify(comisionesCategoryMaster));
+      localStorage.setItem('dhc_category_rules', JSON.stringify(comisionesCategoryRules));
+      comisionesProductsDirty = true;
+      updateComisionesApiStatusPill();
+
+      if (feedback) {
+        feedback.className = 'text-xs p-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 block';
+        feedback.textContent = `¡Éxito! Se procesaron ${mapped.toLocaleString()} productos y se sincronizará el maestro con Google Sheets.`;
+      }
+
+      if (typeof sheetsApiUrl !== 'undefined' && sheetsApiUrl) {
+        syncAllToSheets();
+      }
+      showToast(`✅ Catálogo de productos actualizado (${mapped.toLocaleString()} productos mapeados).`, 'success');
+      setTimeout(() => closeComisionesApiModal(), 900);
+      return mapped;
+    }
+
+    function getMaestroCategoriasComisionesPayload() {
+      const catEntries = [];
+      const seenNames = new Set();
+
+      Object.entries(comisionesCategoryMaster || {}).forEach(([id, nombre]) => {
+        const displayName = String(nombre || id).trim();
+        const rule = comisionesCategoryRules[displayName] || { rate: 2.0, minExec: 80.0, active: true };
+        catEntries.push({
+          id: String(id).trim(),
+          nombre: displayName,
+          minExec: Number(rule.minExec !== undefined ? rule.minExec : 80),
+          rate: Number(rule.rate !== undefined ? rule.rate : 2),
+          active: rule.active !== false
+        });
+        seenNames.add(displayName.toUpperCase());
+      });
+
+      Object.entries(comisionesCategoryRules || {}).forEach(([nombre, rule]) => {
+        if (!seenNames.has(nombre.toUpperCase())) {
+          const idMatch = String(nombre).match(/^(\d+)\s*-/);
+          catEntries.push({
+            id: idMatch ? idMatch[1] : nombre,
+            nombre: nombre,
+            minExec: Number(rule.minExec !== undefined ? rule.minExec : 80),
+            rate: Number(rule.rate !== undefined ? rule.rate : 2),
+            active: rule.active !== false
+          });
+          seenNames.add(nombre.toUpperCase());
+        }
+      });
+
+      return catEntries;
+    }
+
+    function getMaestroProductosComisionesPayload() {
+      return Object.entries(comisionesProductCategoryMap || {}).map(([codigo, catId]) => ({
+        codigo: String(codigo).trim(),
+        nombre: String((comisionesProductNames && comisionesProductNames[codigo]) || '').trim(),
+        categoriaId: String(catId || '').trim(),
+        categoriaNombre: getComisionesCategoryDisplayName(catId),
+        subcategoriaId: String((comisionesProductSubcatMap && comisionesProductSubcatMap[codigo]) || '').trim()
+      }));
+    }
+
+    function applyCloudComisionesMasters(cloudCats, cloudProds) {
+      if (Array.isArray(cloudCats) && cloudCats.length > 0) {
+        cloudCats.forEach(c => {
+          const id = String(c.id || '').trim();
+          const nombre = String(c.nombre || id).trim();
+          if (id) comisionesCategoryMaster[id] = nombre;
+          if (nombre) {
+            comisionesCategoryRules[nombre] = {
+              minExec: Number(c.minExec !== undefined && c.minExec !== null ? c.minExec : 80),
+              rate: Number(c.rate !== undefined && c.rate !== null ? c.rate : 2),
+              active: c.active !== false
+            };
+          }
+        });
+        localStorage.setItem('hc_comisiones_category_master', JSON.stringify(comisionesCategoryMaster));
+        localStorage.setItem('dhc_category_rules', JSON.stringify(comisionesCategoryRules));
+      }
+
+      if (Array.isArray(cloudProds) && cloudProds.length > 0) {
+        const nextMap = {};
+        const nextNames = {};
+        const nextSubcats = {};
+        cloudProds.forEach(p => {
+          const cod = String(p.codigo || '').trim();
+          const catId = String(p.categoriaId || '').trim();
+          if (cod && catId) {
+            nextMap[cod] = catId;
+            if (p.nombre) nextNames[cod] = String(p.nombre).trim();
+            if (p.subcategoriaId) nextSubcats[cod] = String(p.subcategoriaId).trim();
+            if (p.categoriaNombre && !comisionesCategoryMaster[catId]) {
+              comisionesCategoryMaster[catId] = String(p.categoriaNombre).trim();
+            }
+          }
+        });
+        comisionesProductCategoryMap = nextMap;
+        comisionesProductNames = nextNames;
+        comisionesProductSubcatMap = nextSubcats;
+        localStorage.setItem('dhc_product_category_map', JSON.stringify(comisionesProductCategoryMap));
+        localStorage.setItem('hc_comisiones_product_names', JSON.stringify(comisionesProductNames));
+        localStorage.setItem('hc_comisiones_product_subcat_map', JSON.stringify(comisionesProductSubcatMap));
+        localStorage.setItem('hc_comisiones_category_master', JSON.stringify(comisionesCategoryMaster));
+      }
+
+      updateComisionesApiStatusPill();
+    }
+
+    const defaultComisionesCategoryRules = {
+      '1 - CAFE Y BEBIDAS': { rate: 3.0, minExec: 90.0, active: true },
+      '10 - patitod': { rate: 2.0, minExec: 80.0, active: true },
+      '17 - Especiales': { rate: 2.0, minExec: 50.0, active: true },
+      '18 - Purina': { rate: 2.0, minExec: 85.0, active: true },
+      '19 - CHOCO + CEREAL': { rate: 1.0, minExec: 80.0, active: true },
+      '2 - CONFITERIA': { rate: 3.0, minExec: 80.0, active: true },
+      '3 - CPW': { rate: 3.0, minExec: 80.0, active: true },
+      '4 - CULINARIOS': { rate: 0.5, minExec: 90.0, active: true },
+      '5 - LACTEOS': { rate: 0.5, minExec: 80.0, active: true },
+      '6 - MALHER': { rate: 2.0, minExec: 90.0, active: true },
+      '7 - NATURES HEART': { rate: 1.0, minExec: 80.0, active: true },
+      '8 - NUTRICION': { rate: 1.0, minExec: 90.0, active: true }
+    };
+
+    let comisionesCategoryRules = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('dhc_category_rules'));
+        if (saved && typeof saved === 'object' && Object.keys(saved).length > 0) return saved;
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultComisionesCategoryRules));
+    })();
+
+    function fmtComisionesCRC(num) {
+      const n = Math.round(Number(num) || 0);
+      return '₡' + new Intl.NumberFormat('es-CR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(n);
+    }
+
+    function parseComisionesHTMLTable(htmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlText, 'text/html');
+      const rows = Array.from(doc.querySelectorAll('tr'));
+      return rows.map(r => Array.from(r.querySelectorAll('th, td')).map(cell => cell.textContent.trim()));
+    }
+
+    function comCellStr(val) {
+      return val === null || val === undefined ? '' : String(val).trim();
+    }
+
+    function comCellNum(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      const s = comCellStr(val).replace(/,/g, '');
+      return parseFloat(s) || 0;
+    }
+
+    function readComisionesExcelOrHtmlFile(file, onRows) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const buffer = e.target.result;
+          const bytes = new Uint8Array(buffer);
+          const isZipOrOle = (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4B) ||
+                             (bytes.length >= 4 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0);
+
+          if (!isZipOrOle) {
+            let text = new TextDecoder('latin1').decode(bytes);
+            if (/charset\s*=\s*["']?utf-8/i.test(text)) {
+              text = new TextDecoder('utf-8').decode(bytes);
+            }
+            const lower = text.toLowerCase();
+            if (lower.includes('<html') || lower.includes('<table') || lower.includes('<tr')) {
+              const rows = parseComisionesHTMLTable(text);
+              onRows(rows);
+              return;
+            }
+          }
+
+          if (typeof XLSX === 'undefined') {
+            alert('La librería Excel (SheetJS) no está disponible. Verifica tu conexión a internet o usa formato HTML .xls.');
+            return;
+          }
+          const workbook = XLSX.read(bytes, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          onRows(rows);
+        } catch (err) {
+          console.error('Error leyendo archivo de comisiones:', err);
+          alert('No se pudo procesar el archivo Excel: ' + (err.message || err));
+        }
+      };
+      reader.onerror = function() {
+        alert('Error al leer el archivo desde el equipo.');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function extractComisionesFile(eventOrFile) {
+      if (!eventOrFile) return null;
+      if (typeof File !== 'undefined' && eventOrFile instanceof File) return eventOrFile;
+      if (typeof Blob !== 'undefined' && eventOrFile instanceof Blob) return eventOrFile;
+      if (eventOrFile.dataTransfer && eventOrFile.dataTransfer.files && eventOrFile.dataTransfer.files.length > 0) {
+        return eventOrFile.dataTransfer.files[0];
+      }
+      if (eventOrFile.target && eventOrFile.target.files && eventOrFile.target.files.length > 0) {
+        return eventOrFile.target.files[0];
+      }
+      return null;
+    }
+
+    function updateComisionesDropzoneFileName(zoneId, name, defaultName) {
+      const zone = document.getElementById(zoneId);
+      if (!zone || typeof zone.querySelector !== 'function') return;
+      const nameEl = zone.querySelector('.dz-filename');
+      if (nameEl) {
+        if (name) {
+          nameEl.textContent = name;
+          nameEl.className = 'dz-filename font-mono text-xs text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md font-semibold border border-emerald-300';
+        } else {
+          nameEl.textContent = defaultName;
+          nameEl.className = 'dz-filename font-mono text-xs text-purple-700 bg-purple-100 px-2.5 py-1 rounded-md font-semibold';
+        }
+      }
+    }
+
+    function initComisionesDropzone() {
+      const bindZone = (zoneId, handler, hoverClasses) => {
+        const zone = document.getElementById(zoneId);
+        if (!zone || zone.dataset.dzBound === '1') return;
+        zone.dataset.dzBound = '1';
+
+        let dragCounter = 0;
+        zone.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dragCounter++;
+          zone.classList.add(...hoverClasses);
+        }, false);
+
+        zone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+          zone.classList.add(...hoverClasses);
+        }, false);
+
+        zone.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dragCounter--;
+          if (dragCounter <= 0) {
+            dragCounter = 0;
+            zone.classList.remove(...hoverClasses);
+          }
+        }, false);
+
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dragCounter = 0;
+          zone.classList.remove(...hoverClasses);
+          handler(e);
+        }, false);
+      };
+
+      bindZone('dropzone-comisiones', handleFileComisiones, ['border-purple-500', 'bg-purple-50/70', 'ring-4', 'ring-purple-100']);
+      bindZone('dropzone-devoluciones', handleFileDevoluciones, ['border-amber-500', 'bg-amber-50/70', 'ring-4', 'ring-amber-100']);
+    }
+
+    // =========================================================================
+    // MOTOR DE DEVOLUCIONES POR PRODUCTO Y CATEGORÍA (export_infodev.csv / .xlsx)
+    // =========================================================================
+    function padLeadingDocZeros(val) {
+      const s = comCellStr(val);
+      if (!s) return '';
+      if (/^\d+$/.test(s) && s.length < 15 && !s.startsWith('00')) {
+        return ('00' + s);
+      }
+      return s;
+    }
+
+    function parseDelimitedTextRows(text) {
+      const lines = String(text || '').split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length === 0) return [];
+      const firstLine = lines[0];
+      const semiCount = (firstLine.match(/;/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      const delim = (semiCount >= commaCount && semiCount >= tabCount && semiCount > 0)
+        ? ';'
+        : (tabCount > commaCount ? '\t' : ',');
+
+      return lines.map(line => {
+        const out = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === delim && !inQuotes) {
+            out.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      });
+    }
+
+    function readDevolucionesFile(file, onRows) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const buffer = e.target.result;
+          const bytes = new Uint8Array(buffer);
+          const isZipOrOle = (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4B) ||
+                             (bytes.length >= 4 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0);
+
+          if (!isZipOrOle) {
+            let text = new TextDecoder('latin1').decode(bytes);
+            if (/charset\s*=\s*["']?utf-8/i.test(text) || (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)) {
+              text = new TextDecoder('utf-8').decode(bytes);
+            }
+            const lower = text.toLowerCase();
+            if (lower.includes('<html') || lower.includes('<table') || lower.includes('<tr')) {
+              onRows(parseComisionesHTMLTable(text));
+              return;
+            }
+            onRows(parseDelimitedTextRows(text));
+            return;
+          }
+
+          if (typeof XLSX === 'undefined') {
+            alert('La librería Excel (SheetJS) no está disponible. Verifica tu conexión a internet o usa formato .CSV.');
+            return;
+          }
+          const workbook = XLSX.read(bytes, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          onRows(rows);
+        } catch (err) {
+          console.error('Error leyendo archivo de devoluciones:', err);
+          alert('No se pudo procesar el archivo de devoluciones: ' + (err.message || err));
+        }
+      };
+      reader.onerror = function() {
+        alert('Error al leer el archivo de devoluciones desde el equipo.');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function handleFileDevoluciones(eventOrFile) {
+      const file = extractComisionesFile(eventOrFile);
+      if (!file) return;
+      const b = document.getElementById('com-file-dev-badge');
+      if (b) { b.textContent = file.name; b.classList.remove('hidden'); }
+      readDevolucionesFile(file, processDevolucionesRows);
+    }
+
+    function isDevolucionMotivoExcludedByDefault(motivoKey) {
+      const up = String(motivoKey || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      if (!up || up === 'VACIO' || up === 'SIN MOTIVO') return true;
+      if (up.includes('ROTACION')) return true;
+      return false;
+    }
+
+    function processDevolucionesRows(rows) {
+      if (!rows || rows.length < 2) {
+        alert('El archivo de devoluciones no contiene filas suficientes.');
+        return;
+      }
+
+      devolucionesData = [];
+      devolucionesMotivosSeleccionados = {};
+      devolucionesSubcatsSeleccionadas = {};
+      const motivosFound = new Set();
+      const subcatsFound = new Set();
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length < 10) continue;
+
+        const fecha = comCellStr(r[0]);
+        const fechaLow = fecha.toLowerCase();
+        if (i === 0 && (fechaLow.includes('fecha') || comCellStr(r[2]).toLowerCase().includes('producto'))) continue;
+        if (!fecha || fechaLow.startsWith('total')) continue;
+
+        const cliente = comCellStr(r[1]);
+        const productoRaw = comCellStr(r[2]);
+        if (!productoRaw) continue;
+
+        // Desconcatenar "CODIGO - DESCRIPCION" por " - "
+        let codigoProducto = '';
+        let nombreProducto = productoRaw;
+        const dashIdx = productoRaw.indexOf(' - ');
+        if (dashIdx !== -1) {
+          codigoProducto = productoRaw.slice(0, dashIdx).trim();
+          nombreProducto = productoRaw.slice(dashIdx + 3).trim();
+        } else {
+          const fallbackMatch = productoRaw.match(/^([A-Za-z0-9]+)\s*-\s*(.+)$/);
+          if (fallbackMatch) {
+            codigoProducto = fallbackMatch[1].trim();
+            nombreProducto = fallbackMatch[2].trim();
+          } else {
+            codigoProducto = productoRaw.split(/\s+/)[0].trim();
+          }
+        }
+
+        const cantidad = comCellNum(r[3]);
+        const motivoRaw = comCellStr(r[4]);
+        const motivoKey = motivoRaw || 'SIN MOTIVO';
+        motivosFound.add(motivoKey);
+
+        const costo = comCellNum(r[5]);
+        const valorUnidad = comCellNum(r[6]);
+        const valorDescuento = comCellNum(r[7]);
+        const valorIva = comCellNum(r[8]);
+        const valorTotal = comCellNum(r[9]);
+        const valorMasIva = comCellNum(r[10]);
+        const bodega = comCellStr(r[11]);
+        const vendedorCodigo = comCellStr(r[12]);
+        const numeroNota = padLeadingDocZeros(r[13]);
+        const numeroFactura = padLeadingDocZeros(r[14]);
+
+        const catId = (comisionesProductCategoryMap && codigoProducto) ? (comisionesProductCategoryMap[codigoProducto] || '') : '';
+        const categoriaNombre = catId ? getComisionesCategoryDisplayName(catId) : '';
+        const subcategoriaId = (comisionesProductSubcatMap && codigoProducto) ? (comisionesProductSubcatMap[codigoProducto] || '') : '';
+        const subcategoriaKey = getComisionesSubcategoryDisplayName(subcategoriaId);
+        subcatsFound.add(subcategoriaKey);
+
+        devolucionesData.push({
+          fecha,
+          cliente,
+          productoRaw,
+          codigoProducto,
+          nombreProducto,
+          cantidad,
+          motivoRaw,
+          motivoKey,
+          costo,
+          valorUnidad,
+          valorDescuento,
+          valorIva,
+          valorTotal,
+          valorMasIva,
+          bodega,
+          vendedorCodigo,
+          numeroNota,
+          numeroFactura,
+          categoriaId: catId,
+          categoriaNombre,
+          subcategoriaId,
+          subcategoriaKey
+        });
+      }
+
+      Array.from(motivosFound).sort().forEach(m => {
+        devolucionesMotivosSeleccionados[m] = !isDevolucionMotivoExcludedByDefault(m);
+      });
+      Array.from(subcatsFound).sort().forEach(sc => {
+        devolucionesSubcatsSeleccionadas[sc] = true;
+      });
+
+      renderDevolucionesMotivosUI();
+      renderComisionesTable();
+
+      if (devolucionesData.length === 0) {
+        alert('No se encontraron registros válidos en el archivo de devoluciones.');
+      } else {
+        showToast(`↩️ Devoluciones cargadas: ${devolucionesData.length.toLocaleString()} registros analizados.`, 'success');
+      }
+    }
+
+    function toggleDevolucionMotivo(motivoKey, checked) {
+      devolucionesMotivosSeleccionados[motivoKey] = !!checked;
+      renderDevolucionesMotivosUI();
+      renderComisionesTable();
+    }
+
+    function toggleDevolucionSubcat(subcatKey, checked) {
+      devolucionesSubcatsSeleccionadas[subcatKey] = !!checked;
+      renderDevolucionesMotivosUI();
+      renderComisionesTable();
+    }
+
+    function renderDevolucionesMotivosUI() {
+      const panel = document.getElementById('com-devoluciones-panel');
+      const container = document.getElementById('com-dev-motivos-container');
+      const subcatsRow = document.getElementById('com-dev-subcats-row');
+      const subcatsContainer = document.getElementById('com-dev-subcats-container');
+      const badge = document.getElementById('com-dev-summary-badge');
+      if (!panel || !container) return;
+
+      if (devolucionesData.length === 0) {
+        panel.classList.add('hidden');
+        container.innerHTML = '';
+        if (subcatsRow) subcatsRow.classList.add('hidden');
+        if (subcatsContainer) subcatsContainer.innerHTML = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      if (badge) badge.textContent = `${devolucionesData.length.toLocaleString()} registros`;
+
+      const counts = {};
+      const subCounts = {};
+      devolucionesData.forEach(d => {
+        counts[d.motivoKey] = (counts[d.motivoKey] || 0) + 1;
+        const sc = d.subcategoriaKey || 'SIN SUBCAT';
+        subCounts[sc] = (subCounts[sc] || 0) + 1;
+      });
+
+      container.innerHTML = '';
+      Object.keys(devolucionesMotivosSeleccionados).sort().forEach(mKey => {
+        const isChecked = !!devolucionesMotivosSeleccionados[mKey];
+        const safeKey = typeof escapeHtml === 'function' ? escapeHtml(mKey) : mKey;
+        const lbl = document.createElement('label');
+        lbl.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${isChecked ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-slate-600 border-slate-300'}`;
+        lbl.innerHTML = `
+          <input type="checkbox" ${isChecked ? 'checked' : ''} data-motivo="${mKey.replace(/"/g, '&quot;')}" onchange="toggleDevolucionMotivo(this.dataset.motivo, this.checked)" class="rounded">
+          <span>${safeKey} (${counts[mKey] || 0})</span>
+        `;
+        container.appendChild(lbl);
+      });
+
+      const subKeys = Object.keys(devolucionesSubcatsSeleccionadas).sort();
+      if (subcatsRow && subcatsContainer) {
+        if (subKeys.length > 1 || (subKeys.length === 1 && subKeys[0] !== 'SIN SUBCAT')) {
+          subcatsRow.classList.remove('hidden');
+          subcatsContainer.innerHTML = '';
+          subKeys.forEach(scKey => {
+            const isChecked = devolucionesSubcatsSeleccionadas[scKey] !== false;
+            const safeSc = typeof escapeHtml === 'function' ? escapeHtml(scKey) : scKey;
+            const lbl = document.createElement('label');
+            lbl.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors ${isChecked ? 'bg-purple-700 text-white border-purple-800' : 'bg-white text-slate-500 border-slate-300 line-through'}`;
+            lbl.innerHTML = `
+              <input type="checkbox" ${isChecked ? 'checked' : ''} data-subcat="${scKey.replace(/"/g, '&quot;')}" onchange="toggleDevolucionSubcat(this.dataset.subcat, this.checked)" class="rounded">
+              <span>${safeSc} (${subCounts[scKey] || 0})</span>
+            `;
+            subcatsContainer.appendChild(lbl);
+          });
+        } else {
+          subcatsRow.classList.add('hidden');
+          subcatsContainer.innerHTML = '';
+        }
+      }
+    }
+
+    function clearDevolucionesData() {
+      devolucionesData = [];
+      devolucionesMotivosSeleccionados = {};
+      const fileInput = document.getElementById('file-devoluciones');
+      if (fileInput) fileInput.value = '';
+      const b = document.getElementById('com-file-dev-badge');
+      if (b) { b.textContent = ''; b.classList.add('hidden'); }
+      renderDevolucionesMotivosUI();
+      renderComisionesTable();
+    }
+
+    function normalizeComName(str) {
+      return String(str || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function resolveVendedorMatchesCode(vtacatVendedorName, devVendedorCode) {
+      const codeStr = String(devVendedorCode || '').trim();
+      if (!codeStr || !vtacatVendedorName) return false;
+      const vNorm = normalizeComName(vtacatVendedorName);
+
+      // 1. Coincidencia directa por prefijo numérico en vtacat (ej. "3 - BRAYAN" o "3")
+      const leadMatch = vNorm.match(/^0*(\d+)\b/);
+      if (leadMatch && String(parseInt(leadMatch[1], 10)) === String(parseInt(codeStr, 10))) {
+        return true;
+      }
+
+      // 2. Coincidencia a través del campo "Número de Vendedor" en Colaboradores
+      if (typeof employees !== 'undefined' && Array.isArray(employees)) {
+        const emp = employees.find(e => e.numeroVendedor && String(e.numeroVendedor).trim() === codeStr);
+        if (emp) {
+          const empNorm = normalizeComName(emp.nombre);
+          const aliasNorm = normalizeComName(emp.aliasReloj || '');
+          if (empNorm && (vNorm === empNorm || empNorm.includes(vNorm) || vNorm.includes(empNorm))) return true;
+          if (aliasNorm && (vNorm === aliasNorm || vNorm.includes(aliasNorm))) return true;
+          // Comparación por primer nombre + primer apellido
+          const empTokens = empNorm.split(' ').filter(Boolean);
+          const vTokens = vNorm.split(' ').filter(Boolean);
+          if (empTokens.length >= 2 && vTokens.length >= 2) {
+            const matchedTokens = vTokens.filter(t => t.length >= 3 && empTokens.includes(t));
+            if (matchedTokens.length >= 2) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function getDevolucionesTotalsForVendorCategory(vtacatVendedor, vtacatCategoria) {
+      if (!devolucionesData || devolucionesData.length === 0) return 0;
+      const modeEl = document.getElementById('com-dev-amount-mode');
+      const useConIva = modeEl && modeEl.value === 'con_iva';
+
+      const catNorm = normalizeComName(vtacatCategoria);
+      const catIdMatch = catNorm.match(/^(\d+)\s*-/);
+      const targetCatId = catIdMatch ? catIdMatch[1] : '';
+
+      let totalDev = 0;
+      for (let i = 0; i < devolucionesData.length; i++) {
+        const d = devolucionesData[i];
+        if (!isDevolucionItemIncluded(d)) continue;
+        if (!resolveVendedorMatchesCode(vtacatVendedor, d.vendedorCodigo)) continue;
+
+        const dCatId = d.categoriaId || (comisionesProductCategoryMap ? (comisionesProductCategoryMap[d.codigoProducto] || '') : '');
+        const dCatNom = normalizeComName(dCatId ? getComisionesCategoryDisplayName(dCatId) : d.categoriaNombre);
+
+        const matchCat = (targetCatId && dCatId && String(targetCatId) === String(dCatId)) ||
+                         (dCatNom && catNorm && (dCatNom === catNorm || catNorm.includes(dCatNom) || dCatNom.includes(catNorm)));
+        if (matchCat) {
+          totalDev += useConIva ? d.valorMasIva : d.valorTotal;
+        }
+      }
+      return totalDev;
+    }
+
+    function openComisionesConfigModal() {
+      const tbody = document.getElementById('comisiones-config-rules-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      const allCats = new Set([...Object.keys(comisionesCategoryRules), ...comisionesData.map(d => d.categoria)]);
+
+      Array.from(allCats).sort().forEach(cat => {
+        if (!comisionesCategoryRules[cat]) {
+          comisionesCategoryRules[cat] = { rate: 2.0, minExec: 80.0, active: true };
+        }
+        const rule = comisionesCategoryRules[cat];
+        const safeCat = typeof escapeHtml === 'function' ? escapeHtml(cat) : cat;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-3 font-semibold text-slate-800 font-sans">${safeCat}</td>
+          <td class="p-3 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <input type="number" step="1" min="0" max="200" id="com-rule-min-${safeCat}" value="${rule.minExec}"
+                     class="w-16 text-center font-bold border border-slate-300 rounded px-1.5 py-1 text-xs">
+              <span class="text-slate-500 font-medium">%</span>
+            </div>
+          </td>
+          <td class="p-3 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <input type="number" step="0.1" min="0" max="100" id="com-rule-rate-${safeCat}" value="${rule.rate}"
+                     class="w-16 text-center font-bold border border-slate-300 rounded px-1.5 py-1 text-xs">
+              <span class="text-slate-500 font-medium">%</span>
+            </div>
+          </td>
+          <td class="p-3 text-center">
+            <input type="checkbox" id="com-rule-active-${safeCat}" ${rule.active ? 'checked' : ''} class="w-4 h-4 text-purple-600 rounded">
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Poblar tabla de Tope Máximo de Devoluciones por Vendedor
+      const vendTbody = document.getElementById('comisiones-config-vendors-tbody');
+      if (vendTbody) {
+        vendTbody.innerHTML = '';
+        const vendMap = new Map();
+
+        if (typeof employees !== 'undefined' && Array.isArray(employees)) {
+          employees.forEach(e => {
+            if (e.estado === 'inactivo') return;
+            if (e.numeroVendedor && String(e.numeroVendedor).trim() !== '') {
+              const code = String(parseInt(e.numeroVendedor, 10) || e.numeroVendedor).trim();
+              vendMap.set(code, { key: code, num: code, label: e.nombre });
+            }
+          });
+        }
+        comisionesData.forEach(d => {
+          if (!isVendedorAssignedToCollaborator(d.vendedor)) return;
+          const k = getVendorLimitKey(d.vendedor);
+          if (k && !vendMap.has(k)) {
+            const lead = String(d.vendedor).match(/^0*(\d+)\b/);
+            vendMap.set(k, { key: k, num: lead ? String(parseInt(lead[1], 10)) : '-', label: d.vendedor });
+          }
+        });
+        devolucionesData.forEach(d => {
+          const code = String(d.vendedorCodigo || '').trim();
+          const assignedCodes = getAssignedVendorCodesSet();
+          if (assignedCodes.size > 0 && !assignedCodes.has(code)) return;
+          if (code && !vendMap.has(code)) {
+            vendMap.set(code, { key: code, num: code, label: `Vendedor #${code}` });
+          }
+        });
+
+        const entries = Array.from(vendMap.values()).sort((a, b) => (parseInt(a.num, 10) || 999) - (parseInt(b.num, 10) || 999));
+        if (entries.length === 0) {
+          vendTbody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-400 italic">Asigna "Número de Vendedor" en Colaboradores o carga un archivo de ventas para configurar topes por vendedor.</td></tr>';
+        } else {
+          entries.forEach(v => {
+            const currentPct = getVendorDevolucionPct(v.key);
+            const budget = getVendorTotalBudget(v.key);
+            const calcLimit = getVendorDevolucionLimit(v.key, budget);
+            const safeLbl = typeof escapeHtml === 'function' ? escapeHtml(v.label) : v.label;
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50';
+            tr.innerHTML = `
+              <td class="p-2.5 font-semibold text-slate-800 font-sans">${safeLbl}</td>
+              <td class="p-2.5 text-center font-mono font-bold text-indigo-700">${escapeHtml(String(v.num))}</td>
+              <td class="p-2.5 text-center">
+                <div class="flex items-center justify-center gap-1">
+                  <input type="number" step="0.1" min="0" max="100" data-vend-pct-key="${String(v.key).replace(/"/g, '&quot;')}" data-vend-budget="${budget}" value="${currentPct}"
+                         oninput="updateComisionesVendorLimitPreview(this)"
+                         class="com-vend-pct-input w-16 text-center font-mono font-bold border border-slate-300 rounded px-1.5 py-1 text-xs">
+                  <span class="text-slate-500 font-medium">%</span>
+                </div>
+              </td>
+              <td class="p-2.5 text-right font-mono text-slate-600">${budget > 0 ? fmtComisionesCRC(budget) : '-'}</td>
+              <td class="p-2.5 text-right font-mono font-bold text-purple-800 com-vend-limit-preview">${calcLimit > 0 ? fmtComisionesCRC(calcLimit) : 'Al cargar ventas'}</td>
+            `;
+            vendTbody.appendChild(tr);
+          });
+        }
+      }
+
+      const modal = document.getElementById('modal-comisiones-config');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function updateComisionesVendorLimitPreview(inputEl) {
+      if (!inputEl) return;
+      const pct = Math.max(0, parseFloat(inputEl.value) || 0);
+      const budget = parseFloat(inputEl.dataset.vendBudget) || 0;
+      const tr = inputEl.closest ? inputEl.closest('tr') : null;
+      const previewEl = tr && tr.querySelector ? tr.querySelector('.com-vend-limit-preview') : null;
+      if (previewEl) {
+        const calcLimit = (budget > 0 && pct > 0) ? Math.round(budget * (pct / 100)) : 0;
+        previewEl.textContent = calcLimit > 0 ? fmtComisionesCRC(calcLimit) : 'Al cargar ventas';
+      }
+    }
+
+    function closeComisionesConfigModal() {
+      const modal = document.getElementById('modal-comisiones-config');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function saveComisionesConfigRules() {
+      for (const cat of Object.keys(comisionesCategoryRules)) {
+        const minEl = document.getElementById(`com-rule-min-${cat}`);
+        const rateEl = document.getElementById(`com-rule-rate-${cat}`);
+        const actEl = document.getElementById(`com-rule-active-${cat}`);
+
+        if (minEl && rateEl && actEl) {
+          comisionesCategoryRules[cat] = {
+            minExec: parseFloat(minEl.value) || 0,
+            rate: parseFloat(rateEl.value) || 0,
+            active: actEl.checked
+          };
+        }
+      }
+      localStorage.setItem('dhc_category_rules', JSON.stringify(comisionesCategoryRules));
+
+      // Guardar porcentajes de tope máximo de devoluciones por vendedor
+      document.querySelectorAll('.com-vend-pct-input').forEach(inp => {
+        const k = inp.dataset.vendPctKey;
+        if (k) {
+          vendorDevolucionPcts[k] = Math.max(0, parseFloat(inp.value) || 0);
+        }
+      });
+      localStorage.setItem('hc_comisiones_vendor_dev_pcts', JSON.stringify(vendorDevolucionPcts));
+      vendedorDeductions = {};
+
+      closeComisionesConfigModal();
+      if (comisionesData.length > 0) {
+        renderComisionesTable();
+      }
+      if (typeof sheetsApiUrl !== 'undefined' && sheetsApiUrl) {
+        syncAllToSheets();
+      }
+      showToast('Reglas de comisión y % tope de devoluciones guardados.', 'success');
+    }
+
+    function resetComisionesDefaultRules() {
+      comisionesCategoryRules = JSON.parse(JSON.stringify(defaultComisionesCategoryRules));
+      vendorDevolucionPcts = {};
+      vendedorDeductions = {};
+      localStorage.removeItem('dhc_category_rules');
+      localStorage.removeItem('hc_comisiones_vendor_dev_pcts');
+      openComisionesConfigModal();
+      if (comisionesData.length > 0) {
+        renderComisionesTable();
+      }
+    }
+
+    function handleFileComisiones(eventOrFile) {
+      const file = extractComisionesFile(eventOrFile);
+      if (!file) return;
+
+      const b = document.getElementById('com-file-ventas-badge');
+      if (b) { b.textContent = file.name; b.classList.remove('hidden'); }
+      readComisionesExcelOrHtmlFile(file, processComisionesRows);
+    }
+
+    function processComisionesRows(rows) {
+      if (!rows || rows.length < 2) {
+        alert('El archivo no contiene filas suficientes para procesar comisiones.');
+        return;
+      }
+
+      comisionesData = [];
+      vtaCatRawData = [];
+      vendedorDeductions = {};
+      const vendedoresSet = new Set();
+      let currentVendedor = '';
+
+      // Detección dinámica de columnas según encabezados (soporta formato 8 cols y 10 cols)
+      const normHdr = (s) => comCellStr(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const hdrRow = (rows[0] || []).map(normHdr);
+      const findCol = (pred, fallback) => {
+        const idx = hdrRow.findIndex(pred);
+        return idx !== -1 ? idx : fallback;
+      };
+      const is10ColFormat = hdrRow.some(h => h.includes('bruta') || h.includes('devol'));
+      const colVenta = findCol(h => h.includes('venta') && !h.includes('bruta'), 2);
+      const colVentaBruta = findCol(h => h.includes('bruta'), is10ColFormat ? 3 : -1);
+      const colDevolucion = findCol(h => h.includes('devol'), is10ColFormat ? 4 : -1);
+      const colPresupuesto = findCol(h => h.includes('presup'), is10ColFormat ? 5 : 3);
+      const colEjecucion = findCol(h => h.includes('ejecu'), is10ColFormat ? 6 : 4);
+      const colSku = findCol(h => h.includes('sku'), is10ColFormat ? 7 : 5);
+      const colUnidadAlterna = findCol(h => h.includes('unidad'), is10ColFormat ? 8 : 6);
+      const colCantNeta = findCol(h => h.includes('cant'), is10ColFormat ? 9 : 7);
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length < 3) continue;
+
+        const c0 = comCellStr(r[0]);
+        const c1 = comCellStr(r[1]);
+        const c2 = comCellStr(r[2]);
+
+        if (i === 0 || (c0.toLowerCase() === 'vendedor' && normHdr(c1).includes('categ'))) {
+          if (c0.toLowerCase() === 'vendedor' || c2.toLowerCase().includes('venta')) continue;
+        }
+        if (c0 === '' && c1 === '' && c2 === '') continue;
+
+        if (c0 !== '') {
+          currentVendedor = c0;
+        }
+
+        const categoria = c1;
+        const catLower = categoria.toLowerCase();
+        const isSubtotal = catLower.includes('sub total') || catLower === 'total' || c0.toLowerCase() === 'total';
+
+        const venta = comCellNum(r[colVenta]);
+        const ventaBruta = colVentaBruta >= 0 ? comCellNum(r[colVentaBruta]) : venta;
+        const devolucion = colDevolucion >= 0 ? comCellNum(r[colDevolucion]) : 0;
+        const presupuesto = colPresupuesto >= 0 ? comCellNum(r[colPresupuesto]) : 0;
+        const ejecucion = colEjecucion >= 0 ? comCellNum(r[colEjecucion]) : 0;
+        const sku = colSku >= 0 ? comCellNum(r[colSku]) : 0;
+        const unidadAlterna = colUnidadAlterna >= 0 ? comCellNum(r[colUnidadAlterna]) : 0;
+        const cantNeta = colCantNeta >= 0 ? comCellNum(r[colCantNeta]) : 0;
+
+        vtaCatRawData.push({
+          vendedor: currentVendedor,
+          categoria,
+          isSubtotal,
+          venta,
+          ventaBruta,
+          devolucion,
+          presupuesto,
+          ejecucion,
+          sku,
+          unidadAlterna,
+          cantNeta
+        });
+
+        if (!isSubtotal && currentVendedor && (venta !== 0 || presupuesto !== 0)) {
+          vendedoresSet.add(currentVendedor);
+          comisionesData.push({
+            id: i,
+            vendedor: currentVendedor,
+            categoria: categoria || 'General',
+            venta,
+            presupuesto
+          });
+        }
+      }
+
+      refreshComisionesVendedorFilter();
+
+      renderComisionesTable();
+
+      if (comisionesData.length === 0) {
+        alert('No se encontraron registros de ventas/presupuesto por categoría en este archivo. Verifica que sea el reporte vtacat.xls.');
+      } else {
+        const shownVendors = Object.keys(getFilteredComisionesGrouped()).length;
+        showToast(`✅ Comisiones cargadas: ${shownVendors} vendedor(es) asignado(s) en Colaboradores.`, 'success');
+      }
+    }
+
+    function getRuleForCategory(vendedor, categoria) {
+      const vendUpper = String(vendedor || '').toUpperCase();
+      const catUpper = String(categoria || '').toUpperCase().trim();
+      if (vendUpper.includes('WAGNER') && catUpper.includes('PURINA')) {
+        return { rate: 1.0, minExec: 90.0, active: true };
+      }
+
+      // 1. Coincidencia exacta o por inclusión de nombre
+      for (const [key, rule] of Object.entries(comisionesCategoryRules)) {
+        if (catUpper.includes(key.toUpperCase())) {
+          return rule;
+        }
+      }
+      // 2. Coincidencia por prefijo numérico de categoría (ej. "17 - Especiales" ↔ "17 - ADICIONALES")
+      const catIdMatch = catUpper.match(/^(\d+)\s*-/);
+      if (catIdMatch) {
+        const targetPrefix = catIdMatch[1] + ' -';
+        for (const [key, rule] of Object.entries(comisionesCategoryRules)) {
+          if (key.toUpperCase().trim().startsWith(targetPrefix)) {
+            return rule;
+          }
+        }
+      }
+      return { rate: 2.0, minExec: 80.0, active: true };
+    }
+
+    function renderComisionesTable() {
+      const tbody = document.getElementById('comisiones-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      const grouped = getFilteredComisionesGrouped();
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+      // Actualizar barra de resumen de devoluciones si hay archivo cargado
+      const devTotalsBar = document.getElementById('com-dev-totals-bar');
+      if (devTotalsBar && devolucionesData.length > 0) {
+        const modeEl = document.getElementById('com-dev-amount-mode');
+        const useConIva = modeEl && modeEl.value === 'con_iva';
+        let activeCount = 0;
+        let excludedCount = 0;
+        let activeSum = 0;
+        let unmappedCount = 0;
+        devolucionesData.forEach(d => {
+          if (isDevolucionItemIncluded(d)) {
+            activeCount++;
+            activeSum += useConIva ? d.valorMasIva : d.valorTotal;
+            const dCatId = d.categoriaId || (comisionesProductCategoryMap ? (comisionesProductCategoryMap[d.codigoProducto] || '') : '');
+            if (!dCatId) unmappedCount++;
+          } else {
+            excludedCount++;
+          }
+        });
+        devTotalsBar.innerHTML = `
+          <span><strong>Aplicables:</strong> ${activeCount.toLocaleString()} filas (${fmtComisionesCRC(activeSum)})</span>
+          <span><strong>Excluidas (rotación/vacíos):</strong> ${excludedCount.toLocaleString()} filas</span>
+          ${unmappedCount > 0 ? `<span class="text-rose-700 font-semibold">⚠️ ${unmappedCount} producto(s) sin categoría mapeada</span>` : '<span class="text-emerald-700 font-semibold">✓ 100% productos mapeados a categoría</span>'}
+        `;
+      } else if (devTotalsBar) {
+        devTotalsBar.innerHTML = '';
+      }
+
+      if (Object.keys(grouped).length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-slate-400 italic font-sans">No hay datos de comisiones cargados. Usa el botón "1. Cargar Ventas (vtacat)" para liquidar.</td></tr>';
+        setTxt('com-kpi-ventas', '₡0');
+        setTxt('com-kpi-presupuesto', '₡0');
+        setTxt('com-kpi-ejecucion', 'Ejecución: 0%');
+        setTxt('com-kpi-comision-bruta', '₡0');
+        setTxt('com-kpi-comision-neta', '₡0');
+        setTxt('com-kpi-deducciones', 'Deducciones: ₡0');
+        return;
+      }
+
+      let grandTotalVentas = 0;
+      let grandTotalPresupuesto = 0;
+      let grandTotalComisionBruta = 0;
+      let grandTotalDeduccionesAplicadas = 0;
+      let grandTotalDeduccionesBrutas = 0;
+      let grandTotalComisionNeta = 0;
+
+      for (const [vendedor, items] of Object.entries(grouped)) {
+        let subVentas = 0;
+        let subPresupuesto = 0;
+        let subComisionBruta = 0;
+
+        items.forEach(item => {
+          // Las ventas de vtacat.xls ya vienen con las devoluciones rebajadas; categorías sin presupuesto (0) no pagan comisión
+          const ejecucionReal = item.presupuesto > 0 ? ((item.venta / item.presupuesto) * 100) : 0;
+          const rule = getRuleForCategory(item.vendedor, item.categoria);
+          const qualifies = rule.active && item.presupuesto > 0 && item.venta > 0 && (ejecucionReal >= rule.minExec);
+          const comisionBruta = qualifies ? Math.round(item.venta * rule.rate / 100) : 0;
+          const devCat = getDevolucionesTotalsForVendorCategory(item.vendedor, item.categoria);
+
+          subVentas += item.venta;
+          subPresupuesto += item.presupuesto;
+          subComisionBruta += comisionBruta;
+
+          const safeVend = typeof escapeHtml === 'function' ? escapeHtml(item.vendedor) : item.vendedor;
+          const safeCat = typeof escapeHtml === 'function' ? escapeHtml(item.categoria) : item.categoria;
+
+          const tr = document.createElement('tr');
+          tr.className = 'even:bg-slate-50/70 hover:bg-purple-50/60 transition-colors';
+          tr.innerHTML = `
+            <td class="px-2.5 py-2 font-semibold text-slate-800 font-sans whitespace-nowrap border-r border-slate-100">${safeVend}</td>
+            <td class="px-2.5 py-2 text-slate-700 font-sans whitespace-nowrap border-r border-slate-100">${safeCat}</td>
+            <td class="px-2.5 py-2 text-right font-bold text-slate-900 whitespace-nowrap border-r border-slate-100">${fmtComisionesCRC(item.venta)}</td>
+            <td class="px-2.5 py-2 text-right text-slate-600 whitespace-nowrap border-r border-slate-100">${fmtComisionesCRC(item.presupuesto)}</td>
+            <td class="px-2.5 py-2 text-right whitespace-nowrap border-r border-slate-100 ${ejecucionReal >= rule.minExec ? 'text-emerald-700 font-bold' : 'text-slate-500'}">
+              ${ejecucionReal > 0 ? ejecucionReal.toFixed(2) + '%' : '-'}
+            </td>
+            <td class="px-2.5 py-2 text-center font-bold whitespace-nowrap border-r border-slate-100 ${qualifies ? 'text-purple-700' : 'text-slate-400'}">
+              ${rule.rate.toFixed(1)}%
+            </td>
+            <td class="px-2.5 py-2 text-right font-bold whitespace-nowrap border-r border-slate-100 ${comisionBruta > 0 ? 'text-emerald-700' : 'text-slate-300'}">
+              ${comisionBruta > 0 ? fmtComisionesCRC(comisionBruta) : '-'}
+            </td>
+            <td class="px-2.5 py-2 text-right font-semibold whitespace-nowrap border-r border-slate-100 ${devCat > 0 ? 'text-amber-700' : 'text-slate-300'}">
+              ${devCat > 0 ? fmtComisionesCRC(devCat) : '-'}
+            </td>
+            <td class="px-2.5 py-2 text-right text-slate-400 whitespace-nowrap border-r border-slate-100">-</td>
+            <td class="px-2.5 py-2 text-right font-semibold text-slate-400 bg-slate-50/50 whitespace-nowrap">-</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        const subEjecucion = subPresupuesto > 0 ? ((subVentas / subPresupuesto) * 100) : 0;
+        const dedInfo = getEffectiveVendedorDeduction(vendedor);
+        const deduccion = dedInfo.deduccion;
+        const deduccionAplicada = Math.min(subComisionBruta, Math.max(0, deduccion));
+        const subComisionNeta = Math.max(0, subComisionBruta - deduccion);
+
+        grandTotalVentas += subVentas;
+        grandTotalPresupuesto += subPresupuesto;
+        grandTotalComisionBruta += subComisionBruta;
+        grandTotalDeduccionesAplicadas += deduccionAplicada;
+        grandTotalDeduccionesBrutas += deduccion;
+        grandTotalComisionNeta += subComisionNeta;
+
+        const safeSubVend = typeof escapeHtml === 'function' ? escapeHtml(vendedor) : vendedor;
+        const devMetaHtml = (dedInfo.totalDev > 0 || dedInfo.limit > 0)
+          ? `<div class="text-[10px] font-semibold mt-0.5 ${dedInfo.excess > 0 ? 'text-rose-700' : 'text-slate-500'}" title="Total devoluciones aplicables: ${fmtComisionesCRC(dedInfo.totalDev)} | Tope (${dedInfo.pct}% de ${fmtComisionesCRC(dedInfo.budget)}): ${fmtComisionesCRC(dedInfo.limit)}">Tope (${dedInfo.pct}%): ${fmtComisionesCRC(dedInfo.limit)}</div>`
+          : '';
+        const subTr = document.createElement('tr');
+        subTr.className = 'bg-slate-200/90 font-bold text-slate-900 border-t-2 border-b-2 border-slate-300';
+        subTr.innerHTML = `
+          <td class="px-2.5 py-2.5 font-sans whitespace-nowrap border-r border-slate-300/60">Sub Total</td>
+          <td class="px-2.5 py-2.5 font-sans text-xs text-slate-700 whitespace-nowrap border-r border-slate-300/60">${safeSubVend}</td>
+          <td class="px-2.5 py-2.5 text-right whitespace-nowrap border-r border-slate-300/60">${fmtComisionesCRC(subVentas)}</td>
+          <td class="px-2.5 py-2.5 text-right whitespace-nowrap border-r border-slate-300/60">${fmtComisionesCRC(subPresupuesto)}</td>
+          <td class="px-2.5 py-2.5 text-right whitespace-nowrap border-r border-slate-300/60 ${subEjecucion >= 100 ? 'text-emerald-800' : 'text-slate-800'}">${subEjecucion.toFixed(2)}%</td>
+          <td class="px-2.5 py-2.5 text-center whitespace-nowrap border-r border-slate-300/60">-</td>
+          <td class="px-2.5 py-2.5 text-right text-emerald-800 whitespace-nowrap border-r border-slate-300/60">${fmtComisionesCRC(subComisionBruta)}</td>
+          <td class="px-2.5 py-2.5 text-right whitespace-nowrap border-r border-slate-300/60 ${dedInfo.excess > 0 ? 'text-rose-700' : 'text-amber-800'}">
+            ${dedInfo.totalDev > 0 ? fmtComisionesCRC(dedInfo.totalDev) : '-'}
+            ${devMetaHtml}
+          </td>
+          <td class="px-2.5 py-2.5 text-right whitespace-nowrap border-r border-slate-300/60">
+            <input type="number" value="${deduccion}" data-vendedor="${vendedor.replace(/"/g, '&quot;')}"
+                   class="w-24 text-right font-bold text-rose-700 border border-rose-400 rounded px-1.5 py-0.5 text-xs bg-white"
+                   onchange="updateVendedorDeduction(this.dataset.vendedor, this.value)" title="Deducción de comisiones (₡) · Incluye excedente sobre tope de devoluciones">
+          </td>
+          <td class="px-2.5 py-2.5 text-right font-extrabold text-purple-900 bg-purple-100/80 whitespace-nowrap">${fmtComisionesCRC(subComisionNeta)}</td>
+        `;
+        tbody.appendChild(subTr);
+      }
+
+      setTxt('com-kpi-ventas', fmtComisionesCRC(grandTotalVentas));
+      setTxt('com-kpi-presupuesto', fmtComisionesCRC(grandTotalPresupuesto));
+      const globalEjec = grandTotalPresupuesto > 0 ? ((grandTotalVentas / grandTotalPresupuesto) * 100).toFixed(2) : 0;
+      setTxt('com-kpi-ejecucion', `Ejecución Global: ${globalEjec}%`);
+      setTxt('com-kpi-comision-bruta', fmtComisionesCRC(grandTotalComisionBruta));
+      setTxt('com-kpi-comision-neta', fmtComisionesCRC(grandTotalComisionNeta));
+      const dedLabel = grandTotalDeduccionesBrutas > grandTotalDeduccionesAplicadas
+        ? `Deducciones aplicadas: ${fmtComisionesCRC(grandTotalDeduccionesAplicadas)} (Exceso total: ${fmtComisionesCRC(grandTotalDeduccionesBrutas)})`
+        : `Deducciones aplicadas: ${fmtComisionesCRC(grandTotalDeduccionesAplicadas)}`;
+      setTxt('com-kpi-deducciones', dedLabel);
+    }
+
+    function updateVendedorDeduction(vendedor, value) {
+      vendedorDeductions[vendedor] = parseFloat(value) || 0;
+      renderComisionesTable();
+    }
+
+    function clearComisionesData() {
+      comisionesData = [];
+      vtaCatRawData = [];
+      vendedorDeductions = {};
+      devolucionesData = [];
+      devolucionesMotivosSeleccionados = {};
+      const fileInput = document.getElementById('file-comisiones');
+      if (fileInput) fileInput.value = '';
+      const devInput = document.getElementById('file-devoluciones');
+      if (devInput) devInput.value = '';
+      const bv = document.getElementById('com-file-ventas-badge');
+      if (bv) { bv.textContent = ''; bv.classList.add('hidden'); }
+      const bd = document.getElementById('com-file-dev-badge');
+      if (bd) { bd.textContent = ''; bd.classList.add('hidden'); }
+      const selFilter = document.getElementById('com-vendedor-filter');
+      if (selFilter) selFilter.innerHTML = '<option value="">Todos los Vendedores</option>';
+      renderDevolucionesMotivosUI();
+      renderComisionesTable();
+    }
+
+    function applyComisionesExcelFormats(ws, formatsByColIndex) {
+      if (!ws || !ws['!ref'] || typeof XLSX === 'undefined' || !XLSX.utils || !XLSX.utils.decode_range) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      for (let r = range.s.r + 1; r <= range.e.r; r++) {
+        for (const [colIdxStr, fmt] of Object.entries(formatsByColIndex)) {
+          const c = parseInt(colIdxStr, 10);
+          const addr = XLSX.utils.encode_cell({ r, c });
+          if (ws[addr] && ws[addr].t === 'n') {
+            ws[addr].z = fmt;
+          }
+        }
+      }
+    }
+
+    function fmtComisionesPdfAmount(num) {
+      const n = Math.round(num || 0);
+      const absStr = new Intl.NumberFormat('es-CR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(Math.abs(n)).replace(/\u00a0/g, ' ');
+      return (n < 0 ? '-' : '') + 'C' + absStr;
+    }
+
+    function applyComisionesColonesPdfHooks(doc, moneyColIndices, rightAlignIndices, centerAlignIndices) {
+      const moneySet = new Set(moneyColIndices || []);
+      const rightSet = new Set(rightAlignIndices || moneyColIndices || []);
+      const centerSet = new Set(centerAlignIndices || []);
+
+      return {
+        didParseCell: function(data) {
+          if (rightSet.has(data.column.index)) {
+            data.cell.styles.halign = 'right';
+          } else if (centerSet.has(data.column.index)) {
+            data.cell.styles.halign = 'center';
+          }
+        },
+        willDrawCell: function(data) {
+          if (data.section === 'body' && moneySet.has(data.column.index)) {
+            const raw = String(data.cell.raw ?? '');
+            if (/^-?C\d/.test(raw)) {
+              data.cell.text = [];
+            }
+          }
+        },
+        didDrawCell: function(data) {
+          if (data.section !== 'body' || !moneySet.has(data.column.index)) return;
+          const raw = String(data.cell.raw ?? '');
+          if (!/^-?C\d/.test(raw)) return;
+
+          const styles = data.cell.styles;
+          if (doc.saveGraphicsState) doc.saveGraphicsState();
+          doc.setFont(styles.font || 'helvetica', styles.fontStyle || 'normal');
+          doc.setFontSize(styles.fontSize || 7);
+
+          const tc = styles.textColor;
+          if (Array.isArray(tc) && tc.length >= 3) {
+            doc.setTextColor(tc[0], tc[1], tc[2]);
+            doc.setDrawColor(tc[0], tc[1], tc[2]);
+          } else if (typeof tc === 'number') {
+            doc.setTextColor(tc);
+            doc.setDrawColor(tc);
+          } else {
+            doc.setTextColor(51, 65, 85);
+            doc.setDrawColor(51, 65, 85);
+          }
+
+          const k = doc.internal.scaleFactor || (72 / 25.4);
+          const fontSizeMm = (styles.fontSize || 7) / k;
+          const capH = fontSizeMm * 0.718;
+          const yBase = data.cell.y + data.cell.height / 2 + capH * 0.45;
+
+          const isNeg = raw.startsWith('-');
+          const numPart = isNeg ? raw.slice(2) : raw.slice(1);
+          const wNeg = isNeg ? doc.getTextWidth('-') : 0;
+          const wC = doc.getTextWidth('C');
+          const gap = 0.2;
+          const wNum = doc.getTextWidth(numPart);
+          const totalW = wNeg + wC + gap + wNum;
+
+          let curX;
+          if (styles.halign === 'right') {
+            curX = data.cell.x + data.cell.width - data.cell.padding('right') - totalW;
+          } else if (styles.halign === 'center') {
+            curX = data.cell.x + (data.cell.width - totalW) / 2;
+          } else {
+            curX = data.cell.x + data.cell.padding('left');
+          }
+
+          if (isNeg) {
+            doc.text('-', curX, yBase, { baseline: 'alphabetic' });
+            curX += wNeg;
+          }
+
+          doc.text('C', curX, yBase, { baseline: 'alphabetic' });
+          const isBold = styles.fontStyle === 'bold';
+          doc.setLineWidth(isBold ? capH * 0.135 : capH * 0.105);
+          doc.line(curX + wC * 0.28, yBase + capH * 0.15, curX + wC * 0.50, yBase - capH * 1.15);
+          doc.line(curX + wC * 0.56, yBase + capH * 0.15, curX + wC * 0.78, yBase - capH * 1.15);
+
+          doc.text(numPart, curX + wC + gap, yBase, { baseline: 'alphabetic' });
+          if (doc.restoreGraphicsState) doc.restoreGraphicsState();
+        }
+      };
+    }
+
+    function exportComisionesExcel() {
+      if (comisionesData.length === 0) {
+        showToast('No hay datos de comisiones cargados para exportar.', 'warning');
+        return;
+      }
+      if (typeof XLSX === 'undefined') {
+        alert('La librería Excel (SheetJS) no está disponible. Verifica tu conexión a internet.');
+        return;
+      }
+
+      const grouped = getFilteredComisionesGrouped();
+
+      const exportRows = [];
+
+      for (const [vendedor, items] of Object.entries(grouped)) {
+        let subVentas = 0;
+        let subPresupuesto = 0;
+        let subComisionBruta = 0;
+
+        items.forEach(item => {
+          const ejecucionReal = item.presupuesto > 0 ? ((item.venta / item.presupuesto) * 100) : 0;
+          const rule = getRuleForCategory(item.vendedor, item.categoria);
+          const qualifies = rule.active && item.presupuesto > 0 && item.venta > 0 && (ejecucionReal >= rule.minExec);
+          const comisionBruta = qualifies ? Math.round(item.venta * rule.rate / 100) : 0;
+          const devCat = getDevolucionesTotalsForVendorCategory(item.vendedor, item.categoria);
+
+          subVentas += item.venta;
+          subPresupuesto += item.presupuesto;
+          subComisionBruta += comisionBruta;
+
+          exportRows.push({
+            'Vendedor': item.vendedor,
+            'Categoría': item.categoria,
+            'Ventas': item.venta,
+            'Presupuesto': item.presupuesto,
+            'Ejecución (%)': parseFloat(ejecucionReal.toFixed(2)),
+            '% Comisión': (rule.rate / 100),
+            'Comisión Bruta': comisionBruta > 0 ? comisionBruta : '',
+            'Devoluciones': devCat > 0 ? Math.round(devCat) : '',
+            'Deducción': '',
+            'Comisión Neta': ''
+          });
+        });
+
+        const subEjecucion = subPresupuesto > 0 ? ((subVentas / subPresupuesto) * 100) : 0;
+        const dedInfoExp = getEffectiveVendedorDeduction(vendedor);
+        const deduccion = dedInfoExp.deduccion;
+        const subComisionNeta = Math.max(0, subComisionBruta - deduccion);
+
+        exportRows.push({
+          'Vendedor': 'Sub Total',
+          'Categoría': vendedor,
+          'Ventas': subVentas,
+          'Presupuesto': subPresupuesto,
+          'Ejecución (%)': parseFloat(subEjecucion.toFixed(2)),
+          '% Comisión': '',
+          'Comisión Bruta': subComisionBruta,
+          'Devoluciones': dedInfoExp.totalDev > 0 ? Math.round(dedInfoExp.totalDev) : 0,
+          'Deducción': deduccion,
+          'Comisión Neta': subComisionNeta
+        });
+      }
+
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      applyComisionesExcelFormats(ws, { 2: '"₡"#,##0', 3: '"₡"#,##0', 5: '0.0%', 6: '"₡"#,##0', 7: '"₡"#,##0', 8: '"₡"#,##0', 9: '"₡"#,##0' });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Comisiones');
+      XLSX.writeFile(wb, `Liquidacion_Comisiones_DHC_${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast('Excel de comisiones exportado correctamente.', 'success');
+    }
+
+    function getComisionesVendorSummary(vendedor) {
+      const items = comisionesData.filter(item => item.vendedor === vendedor);
+      let subVentas = 0;
+      let subPresupuesto = 0;
+      let subComisionBruta = 0;
+      items.forEach(item => {
+        const ejecucionReal = item.presupuesto > 0 ? ((item.venta / item.presupuesto) * 100) : 0;
+        const rule = getRuleForCategory(item.vendedor, item.categoria);
+        const qualifies = rule.active && item.presupuesto > 0 && item.venta > 0 && (ejecucionReal >= rule.minExec);
+        const comisionBruta = qualifies ? Math.round(item.venta * rule.rate / 100) : 0;
+        subVentas += item.venta;
+        subPresupuesto += item.presupuesto;
+        subComisionBruta += comisionBruta;
+      });
+      const subEjecucion = subPresupuesto > 0 ? ((subVentas / subPresupuesto) * 100) : 0;
+      const dedInfo = getEffectiveVendedorDeduction(vendedor);
+      const subComisionNeta = Math.max(0, subComisionBruta - dedInfo.deduccion);
+      return { items, subVentas, subPresupuesto, subEjecucion, subComisionBruta, dedInfo, subComisionNeta };
+    }
+
+    function openComisionesPdfModal() {
+      const grouped = getFilteredComisionesGrouped();
+      const vendors = Object.keys(grouped).sort();
+      if (vendors.length === 0) {
+        showToast('No hay datos de comisiones cargados para exportar.', 'warning');
+        return;
+      }
+      const sel = document.getElementById('com-pdf-vendedor-select');
+      if (sel) {
+        const curFilter = document.getElementById('com-vendedor-filter')?.value || '';
+        sel.innerHTML = '';
+        vendors.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = v;
+          if (curFilter && curFilter === v) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+      updateComisionesPdfVendorPreview();
+      const modal = document.getElementById('modal-comisiones-pdf-vendedor');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeComisionesPdfModal() {
+      const modal = document.getElementById('modal-comisiones-pdf-vendedor');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function updateComisionesPdfVendorPreview() {
+      const sel = document.getElementById('com-pdf-vendedor-select');
+      const box = document.getElementById('com-pdf-vendor-preview');
+      if (!sel || !box) return;
+      const v = sel.value;
+      if (!v) { box.innerHTML = ''; return; }
+      const s = getComisionesVendorSummary(v);
+      box.innerHTML = `
+        <div class="flex justify-between"><span class="font-sans text-slate-600">Ventas Totales:</span><strong>${fmtComisionesCRC(s.subVentas)}</strong></div>
+        <div class="flex justify-between"><span class="font-sans text-slate-600">Presupuesto / Ejecución:</span><strong>${fmtComisionesCRC(s.subPresupuesto)} (${s.subEjecucion.toFixed(2)}%)</strong></div>
+        <div class="flex justify-between"><span class="font-sans text-slate-600">Comisión Bruta:</span><strong class="text-emerald-700">${fmtComisionesCRC(s.subComisionBruta)}</strong></div>
+        <div class="flex justify-between"><span class="font-sans text-slate-600">Devoluciones (Tope ${s.dedInfo.pct}%):</span><strong class="text-amber-700">${fmtComisionesCRC(s.dedInfo.totalDev)} / ${fmtComisionesCRC(s.dedInfo.limit)}</strong></div>
+        <div class="flex justify-between"><span class="font-sans text-slate-600">Deducción (Col H):</span><strong class="text-rose-700">${fmtComisionesCRC(s.dedInfo.deduccion)}</strong></div>
+        <div class="flex justify-between pt-1.5 border-t border-purple-200 text-sm"><span class="font-sans font-bold text-purple-900">Comisión Neta:</span><strong class="text-purple-900">${fmtComisionesCRC(s.subComisionNeta)}</strong></div>
+      `;
+    }
+
+    function confirmExportComisionesPdfByVendor() {
+      const sel = document.getElementById('com-pdf-vendedor-select');
+      const vendor = sel ? sel.value : '';
+      if (!vendor) {
+        showToast('Seleccione un vendedor para exportar su PDF.', 'warning');
+        return;
+      }
+      closeComisionesPdfModal();
+      generateComisionesPdfForVendor(vendor);
+    }
+
+    function exportComisionesPDF() {
+      if (comisionesData.length === 0) {
+        showToast('No hay datos de comisiones cargados para exportar.', 'warning');
+        return;
+      }
+      openComisionesPdfModal();
+    }
+
+    function generateComisionesPdfForVendor(targetVendor) {
+      if (!targetVendor) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('La librería PDF (jsPDF) no está disponible. Verifica tu conexión a internet.');
+        return;
+      }
+
+      const summary = getComisionesVendorSummary(targetVendor);
+      if (!summary.items || summary.items.length === 0) {
+        showToast('No hay líneas de comisión para el vendedor seleccionado.', 'warning');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape');
+      const textX = 14;
+      doc.setFontSize(13);
+      doc.text('Distribuidora Hermanos Castro del Sur S.A. - Liquidación Individual de Comisiones', textX, 13);
+      doc.setFontSize(9.5);
+      doc.text(`Vendedor: ${targetVendor}`, textX, 19);
+      doc.setFontSize(8);
+      doc.text(`Generado: ${new Date().toLocaleString()}  |  Tope Devoluciones (${summary.dedInfo.pct}% del presupuesto): ${fmtComisionesPdfAmount(summary.dedInfo.limit)}`, textX, 24);
+
+      const bodyRows = [];
+      summary.items.forEach(item => {
+        const ejecucionReal = item.presupuesto > 0 ? ((item.venta / item.presupuesto) * 100) : (item.venta > 0 ? 100 : 0);
+        const rule = getRuleForCategory(item.vendedor, item.categoria);
+        const qualifies = rule.active && item.venta > 0 && (ejecucionReal >= rule.minExec);
+        const comisionBruta = qualifies ? Math.round(item.venta * rule.rate / 100) : 0;
+        const devCat = getDevolucionesTotalsForVendorCategory(item.vendedor, item.categoria);
+
+        bodyRows.push([
+          item.vendedor,
+          item.categoria,
+          fmtComisionesPdfAmount(item.venta),
+          fmtComisionesPdfAmount(item.presupuesto),
+          ejecucionReal > 0 ? ejecucionReal.toFixed(2) + '%' : '-',
+          rule.rate.toFixed(1) + '%',
+          comisionBruta > 0 ? fmtComisionesPdfAmount(comisionBruta) : '-',
+          devCat > 0 ? fmtComisionesPdfAmount(devCat) : '-',
+          '-',
+          '-'
+        ]);
+      });
+
+      bodyRows.push([
+        `TOTAL (${targetVendor})`,
+        '',
+        fmtComisionesPdfAmount(summary.subVentas),
+        fmtComisionesPdfAmount(summary.subPresupuesto),
+        summary.subEjecucion.toFixed(2) + '%',
+        '',
+        fmtComisionesPdfAmount(summary.subComisionBruta),
+        summary.dedInfo.totalDev > 0 ? fmtComisionesPdfAmount(summary.dedInfo.totalDev) : '-',
+        summary.dedInfo.deduccion > 0 ? fmtComisionesPdfAmount(summary.dedInfo.deduccion) : '-',
+        fmtComisionesPdfAmount(summary.subComisionNeta)
+      ]);
+
+      const colonesHooks = applyComisionesColonesPdfHooks(doc, [2, 3, 6, 7, 8, 9], [2, 3, 4, 6, 7, 8, 9], [5]);
+
+      doc.autoTable({
+        head: [['Vendedor', 'Categoría', 'Ventas', 'Presupuesto', 'Ejecución', '% Com', 'Comisión Bruta', 'Devoluciones', 'Deducción', 'Comisión Neta']],
+        body: bodyRows,
+        startY: 28,
+        styles: { fontSize: 7.5, cellPadding: 1.8, valign: 'middle' },
+        headStyles: { fillColor: [76, 29, 149] },
+        didParseCell: function(data) {
+          colonesHooks.didParseCell(data);
+          if (data.row.raw[0] && String(data.row.raw[0]).startsWith('TOTAL')) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [237, 233, 254];
+          }
+        },
+        willDrawCell: colonesHooks.willDrawCell,
+        didDrawCell: colonesHooks.didDrawCell
+      });
+
+      const safeFileVendor = String(targetVendor).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+      doc.save(`Liquidacion_Comisiones_${safeFileVendor}_${new Date().toISOString().slice(0,10)}.pdf`);
+      showToast(`PDF de comisiones generado para ${targetVendor}.`, 'success');
     }
 
   </script>
